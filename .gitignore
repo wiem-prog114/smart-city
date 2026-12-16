@@ -1,0 +1,19 @@
+# Environnements et secrets locaux
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+
+# Fichiers temporaires et caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Éditeurs et système
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
