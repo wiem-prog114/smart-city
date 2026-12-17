@@ -1,0 +1,80 @@
+Subquery Scan on v_carte_pollution  (cost=272.62..276.22 rows=160 width=75) (actual time=2.302..2.315 rows=12.00 loops=1)
+  Buffers: shared hit=85
+  ->  HashAggregate  (cost=272.62..274.62 rows=160 width=79) (actual time=2.301..2.311 rows=12.00 loops=1)
+        Group Key: c.uuid_capteur, a.code_arrondissement
+        Batches: 1  Memory Usage: 40kB
+        Buffers: shared hit=85
+        ->  Hash Join  (cost=137.27..264.66 rows=1062 width=52) (actual time=0.701..1.713 rows=1152.00 loops=1)
+              Hash Cond: (c.code_arrondissement = a.code_arrondissement)
+              Buffers: shared hit=85
+              ->  Hash Join  (cost=136.18..257.82 rows=1062 width=39) (actual time=0.654..1.231 rows=1152.00 loops=1)
+                    Hash Cond: (m.uuid_capteur = c.uuid_capteur)
+                    Buffers: shared hit=84
+                    ->  Bitmap Heap Scan on mesure m  (cost=134.28..252.83 rows=1062 width=21) (actual time=0.590..0.728 rows=1152.00 loops=1)
+                          Recheck Cond: ((code_grandeur = 'PM2.5'::text) AND (instant > (now() - '24:00:00'::interval)) AND (instant <= now()))
+                          Heap Blocks: exact=10
+                          Buffers: shared hit=83
+                          ->  Bitmap Index Scan on mesure_pkey  (cost=0.00..134.02 rows=1062 width=0) (actual time=0.563..0.563 rows=1152.00 loops=1)
+                                Index Cond: ((code_grandeur = 'PM2.5'::text) AND (instant > (now() - '24:00:00'::interval)) AND (instant <= now()))
+                                Index Searches: 20
+                                Buffers: shared hit=73
+                    ->  Hash  (cost=1.40..1.40 rows=40 width=34) (actual time=0.050..0.050 rows=40.00 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                          Buffers: shared hit=1
+                          ->  Seq Scan on capteur c  (cost=0.00..1.40 rows=40 width=34) (actual time=0.014..0.028 rows=40.00 loops=1)
+                                Buffers: shared hit=1
+              ->  Hash  (cost=1.04..1.04 rows=4 width=17) (actual time=0.033..0.034 rows=4.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on arrondissement a  (cost=0.00..1.04 rows=4 width=17) (actual time=0.023..0.025 rows=4.00 loops=1)
+                          Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.502 ms
+Execution Time: 2.435 ms
+Sort  (cost=270.10..270.11 rows=4 width=45) (actual time=1.496..1.503 rows=3.00 loops=1)
+  Sort Key: v_zones_polluees.pm25_moyen DESC, v_zones_polluees.arrondissement
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=85
+  ->  Subquery Scan on v_zones_polluees  (cost=269.97..270.06 rows=4 width=45) (actual time=1.478..1.488 rows=3.00 loops=1)
+        Buffers: shared hit=85
+        ->  HashAggregate  (cost=269.97..270.02 rows=4 width=49) (actual time=1.477..1.486 rows=3.00 loops=1)
+              Group Key: a.code_arrondissement
+              Batches: 1  Memory Usage: 32kB
+              Buffers: shared hit=85
+              ->  Hash Join  (cost=137.27..264.66 rows=1062 width=22) (actual time=0.486..1.193 rows=1152.00 loops=1)
+                    Hash Cond: (c.code_arrondissement = a.code_arrondissement)
+                    Buffers: shared hit=85
+                    ->  Hash Join  (cost=136.18..257.82 rows=1062 width=9) (actual time=0.437..0.880 rows=1152.00 loops=1)
+                          Hash Cond: (m.uuid_capteur = c.uuid_capteur)
+                          Buffers: shared hit=84
+                          ->  Bitmap Heap Scan on mesure m  (cost=134.28..252.83 rows=1062 width=21) (actual time=0.386..0.498 rows=1152.00 loops=1)
+                                Recheck Cond: ((code_grandeur = 'PM2.5'::text) AND (instant > (now() - '24:00:00'::interval)) AND (instant <= now()))
+                                Heap Blocks: exact=10
+                                Buffers: shared hit=83
+                                ->  Bitmap Index Scan on mesure_pkey  (cost=0.00..134.02 rows=1062 width=0) (actual time=0.360..0.360 rows=1152.00 loops=1)
+                                      Index Cond: ((code_grandeur = 'PM2.5'::text) AND (instant > (now() - '24:00:00'::interval)) AND (instant <= now()))
+                                      Index Searches: 20
+                                      Buffers: shared hit=73
+                          ->  Hash  (cost=1.40..1.40 rows=40 width=20) (actual time=0.033..0.037 rows=40.00 loops=1)
+                                Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                                Buffers: shared hit=1
+                                ->  Seq Scan on capteur c  (cost=0.00..1.40 rows=40 width=20) (actual time=0.017..0.022 rows=40.00 loops=1)
+                                      Buffers: shared hit=1
+                    ->  Hash  (cost=1.04..1.04 rows=4 width=17) (actual time=0.035..0.035 rows=4.00 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                          Buffers: shared hit=1
+                          ->  Seq Scan on arrondissement a  (cost=0.00..1.04 rows=4 width=17) (actual time=0.024..0.026 rows=4.00 loops=1)
+                                Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.388 ms
+Execution Time: 1.697 ms
+Aggregate  (cost=2.86..2.87 rows=1 width=40) (actual time=0.031..0.032 rows=1.00 loops=1)
+  Buffers: shared hit=2
+  ->  Seq Scan on intervention  (cost=0.00..2.85 rows=2 width=5) (actual time=0.014..0.027 rows=2.00 loops=1)
+        Filter: ((nature = 'prédictive'::text) AND (date_intervention <= now()) AND (date_intervention >= date_trunc('month'::text, now(), 'Africa/Tunis'::text)))
+        Rows Removed by Filter: 32
+        Buffers: shared hit=2
+Planning Time: 0.103 ms
+Execution Time: 0.049 ms
