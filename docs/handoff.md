@@ -45,12 +45,32 @@ Même chargement et mêmes requêtes `EXPLAIN (ANALYZE, BUFFERS)`, avant puis ap
 
 Médianes mesurées sur ce seul chargement : temps locaux, sur données en cache et en dessous de 2 ms, avec des passages isolés plus lents de part et d’autre (jusqu’à 2,25 ms avant, 1,65 ms après). Ils ne prédisent pas les performances d’un parc plus grand.
 
+## Q11 — ETL et rapport quotidien
+
+Code dans `etl/` ; mode d’emploi, planification et format CSV dans le [README](../README.md#etl-et-rapport-quotidien-q11). L’ETL écrit dans `mesure` : il doit viser une base **séparée** (`smart_city_etl`), jamais celle des contrôles de Q9.
+
+### Résultats des tests
+
+Le 17 décembre 2026, sur un cluster PostgreSQL 18.2 jetable (`initdb` local, port 5440, supprimé ensuite), Python 3.14.4, psycopg2 2.9.12 :
+
+- `python -m pytest` avec `ETL_EXIGER_INTEGRATION=1` : **27 tests passés**, dont 3 d’intégration sur une base `smart_city_etl_test_*` créée puis supprimée.
+- Exemples (`etl/exemples`), premier passage : nord **18 lues, 16 insérées, 2 répétitions ignorées, 0 rejet** ; air **25 lues, 12 insérées, 13 rejetées** (12 raisons distinctes, dont 2 lignes en doublon contradictoire). Second passage : **0 insérée, 28 déjà présentes**, mêmes 13 rejets, fichier de rejets identique octet pour octet.
+- Une ligne qui contredit une mesure de Q9 est rejetée (« conflit ») et la valeur enregistrée reste inchangée.
+- Rapport : moyennes par zone identiques à `v_zones_polluees` ; les relevés récents chargés par l’ETL y sont comptés.
+- `lancer_etl.cmd rapport` lancé depuis un autre dossier : code 0. Les scripts `installer_taches.ps1` et `desinstaller_taches.ps1` ont été vérifiés syntaxiquement ; **aucune tâche n’a été enregistrée** sur ce poste.
+
+Ces tests n’ont pas tourné sur le serveur `$HOME\pg_smartcity` (port 5433), faute d’accès sans mot de passe. Pour les y rejouer : `cd etl; $env:PGPORT = '5433'; $env:ETL_EXIGER_INTEGRATION = '1'; python -m pytest`.
+
 ## Décisions prises
 
 - **Hypothèses du sujet** : économie *estimée* affichée comme telle, date d’installation sur le capteur, PM2.5 sur 24 h. Justifications dans [hypotheses.md](hypotheses.md).
 - **Validateur** : exactement un par intervention (`1:1`), un technicien pouvant valider plusieurs interventions (`0:n`), toujours distinct des intervenants.
 - **Arrondissement** : rattachement administratif déclaré à l’installation, pas un calcul depuis des coordonnées GPS approximatives ; les zones sont fictives. Aucune DF `(latitude, longitude) → code_arrondissement`.
 - **Outils** : la base PostgreSQL et ses six vues constituent le back-end livré ; le tableau de bord s’y connecte en lecture seule, son framework est au choix d’Amal.
+- **ETL — instants** : un instant sans fuseau est rejeté plutôt qu’interprété (UTC ou Tunis serait une supposition) ; un instant postérieur au `now()` du serveur est rejeté, comme les vues l’ignoreraient.
+- **ETL — doublons** : même clé et même valeur, la ligne est ignorée (envoi répété) ; même clé et valeur différente, dans le fichier ou par rapport à la base, la ligne est rejetée, sans écrasement, car on ne sait pas quelle valeur est juste.
+- **ETL — grandeur et type** : une grandeur doit correspondre au type du capteur (PM2.5 pour la qualité de l’air, DEBIT pour le trafic, PUISS pour l’énergie, REMPL pour les déchets, ECL pour l’éclairage).
+- **Rapport** : repère de 15 µg/m³ (valeur guide journalière OMS 2021) comparé à la moyenne sur 24 h glissantes ; c’est un repère, pas un constat de dépassement réglementaire.
 - **Interface** : fenêtre `(maintenant − 24 h, maintenant]`, mois civil de Tunis, pas de point sans mesure, ex æquo départagés par identifiant, trajets planifiés exclus du classement CO₂.
 
 ## Note de séance — modèle à recopier

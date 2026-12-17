@@ -17,3 +17,10 @@ __pycache__/
 .idea/
 Thumbs.db
 Desktop.ini
+
+# Sorties de l'ETL (Q11)
+etl/rejets/
+etl/rapports/
+etl/journaux/
+etl/entree/*
+!etl/entree/.gitkeep
