@@ -2,10 +2,6 @@
 
 Projet de module IA2, ENISo — Neo-Sousse 2030.
 
-## Équipe
-
-- Wiem : modélisation, base de données et back-end.
-- Amal : front-end.
 
 ## État
 
