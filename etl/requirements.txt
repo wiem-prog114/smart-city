@@ -1,0 +1,5 @@
+# ETL Q11 — Python 3.12 ou plus récent.
+psycopg2-binary==2.9.12
+python-dotenv==1.2.2
+# Tests
+pytest==8.4.2
