@@ -54,6 +54,14 @@ BEGIN
         'INSERT INTO mesure SELECT * FROM mesure LIMIT 1','23505','mesure_pkey');
     PERFORM pg_temp.attendre_rejet('véhicule inconnu',
         $q$INSERT INTO position VALUES ('inconnu',now(),35.82,10.63)$q$,'23503','position_plaque_fkey');
+    PERFORM pg_temp.attendre_rejet('mesure négative',
+        $q$INSERT INTO mesure VALUES ('00000000-0000-4000-8000-000000000001','PM2.5',now()-interval '1 year',-0.1)$q$,
+        '23514','mesure_valeur_positive');
+    PERFORM pg_temp.attendre_rejet('mesure NaN (NaN >= 0 est vrai en PostgreSQL)',
+        $q$INSERT INTO mesure VALUES ('00000000-0000-4000-8000-000000000001','PM2.5',now()-interval '1 year','NaN')$q$,
+        '23514','mesure_finie');
+    PERFORM pg_temp.attendre_rejet('score négatif',
+        'UPDATE citoyen SET score_engagement=-1 WHERE id_citoyen=30','23514','score_positif');
 END;
 $$;
 
@@ -85,7 +93,44 @@ BEGIN
     IF (SELECT count(DISTINCT date_trunc('month',date_intervention,'Africa/Tunis')) FROM intervention)<>6 THEN
         RAISE EXCEPTION 'Historique attendu sur six mois civils';
     END IF;
-    RAISE NOTICE 'OK : parc de 40 capteurs, 12 séries de 672 quarts d''heure, Nord sans relevé, six mois d''interventions';
+    -- PM2.5 variable mais reproductible : chaque relevé égale le générateur
+    -- déterministe ; dispersion, pointes horaires et valeurs distinctes suffisantes.
+    IF EXISTS (SELECT FROM mesure m JOIN capteur c USING (uuid_capteur)
+               WHERE m.code_grandeur='PM2.5'
+                 AND m.valeur IS DISTINCT FROM demo.pm25(c.code_arrondissement, right(c.uuid_capteur::text,2)::int, m.instant))
+       OR EXISTS (SELECT FROM mesure WHERE code_grandeur='PM2.5' GROUP BY uuid_capteur
+                  HAVING stddev_samp(valeur) < 3 OR count(DISTINCT valeur) < 100)
+       OR (SELECT max(moy)-min(moy) FROM (
+              SELECT avg(valeur) AS moy FROM mesure WHERE code_grandeur='PM2.5'
+              GROUP BY extract(hour FROM instant AT TIME ZONE 'Africa/Tunis')) h) < 5 THEN
+        RAISE EXCEPTION 'Série PM2.5 trop régulière ou non reproductible';
+    END IF;
+    IF (SELECT count(DISTINCT taux_pct) FROM v_disponibilite) <> 4 THEN
+        RAISE EXCEPTION 'Disponibilité identique entre zones';
+    END IF;
+    IF (SELECT count(*) FROM position) < 100 OR (SELECT count(*) FROM consultation) <> 8
+       OR (SELECT count(*) FROM participe_a) <> 60 OR (SELECT count(*) FROM citoyen) <> 30
+       OR (SELECT count(*) FROM trajet WHERE date_depart <= now()) <> 60
+       OR (SELECT count(*) FROM trajet WHERE date_depart > now()) <> 4
+       OR EXISTS (SELECT FROM participe_a p JOIN consultation c USING (id_consultation)
+                  WHERE p.instant_participation > now()
+                     OR (p.instant_participation AT TIME ZONE 'Africa/Tunis')::date <> c.date_consultation) THEN
+        RAISE EXCEPTION 'Volumes citoyens, consultations, trajets ou positions incorrects';
+    END IF;
+    -- Analyse 2 de 07_analyses.sql : les 5 actifs de Nord, jamais relevés, et
+    -- le compteur 25 de Jawhara, muet depuis 48 h.
+    IF (SELECT array_agg(c.uuid_capteur ORDER BY c.uuid_capteur) FROM capteur c
+        WHERE c.statut='actif' AND NOT EXISTS (
+            SELECT FROM mesure m WHERE m.uuid_capteur=c.uuid_capteur
+              AND m.instant > now()-interval '24 hours' AND m.instant <= now()))
+       IS DISTINCT FROM ARRAY['00000000-0000-4000-8000-000000000025','00000000-0000-4000-8000-000000000031',
+            '00000000-0000-4000-8000-000000000032','00000000-0000-4000-8000-000000000033',
+            '00000000-0000-4000-8000-000000000034','00000000-0000-4000-8000-000000000035']::uuid[] THEN
+        RAISE EXCEPTION 'Capteurs actifs sans relevé récent inattendus';
+    END IF;
+    RAISE NOTICE 'OK : parc de 40 capteurs, 12 séries PM2.5 variables et reproductibles, Nord sans relevé, six mois d''interventions';
+    RAISE NOTICE 'OK : 4 taux de disponibilité, 30 citoyens, 8 consultations, 60 participations, 60 + 4 trajets, % positions',
+        (SELECT count(*) FROM position);
 END;
 $$;
 
@@ -95,6 +140,10 @@ INSERT INTO arrondissement VALUES ('TEST','Zone témoin'),('VIDE','Zone vide');
 INSERT INTO capteur
 SELECT ('aaaaaaaa-0000-4000-8000-00000000000'||i)::uuid,'qualité de l’air',35.8,10.6,
        'actif',current_date,1,'TEST' FROM generate_series(1,2) AS g(i);
+-- Trajets témoins : un départ dans une seconde (exclu), un départ à l'instant (retenu).
+INSERT INTO trajet VALUES
+    (9001,'241 TU 3100',now()+interval '1 second','Témoin','Futur',10,99),
+    (9002,'241 TU 3100',now(),'Témoin','Présent',10,98);
 INSERT INTO mesure VALUES
     ('aaaaaaaa-0000-4000-8000-000000000001','PM2.5',now()-interval '24 hours',1000),
     ('aaaaaaaa-0000-4000-8000-000000000001','PM2.5',now()+interval '1 second',1000),
@@ -110,7 +159,9 @@ BEGIN
         RAISE EXCEPTION 'Moyenne par mesure incorrecte';
     END IF;
     IF NOT EXISTS (SELECT FROM v_disponibilite WHERE arrondissement='Zone vide' AND total=0 AND actifs=0 AND taux_pct IS NULL)
-       OR NOT EXISTS (SELECT FROM v_disponibilite WHERE arrondissement='Sousse Nord' AND total=10 AND actifs=8 AND taux_pct=80) THEN
+       OR (SELECT string_agg(arrondissement||'='||actifs||'/'||total||'='||taux_pct,', ' ORDER BY arrondissement)
+           FROM v_disponibilite WHERE arrondissement LIKE 'Sousse %')
+          IS DISTINCT FROM 'Sousse Jawhara=8/10=80.00, Sousse Médina=9/10=90.00, Sousse Nord=5/10=50.00, Sousse Riadh=7/10=70.00' THEN
         RAISE EXCEPTION 'Disponibilité incorrecte';
     END IF;
     IF NOT EXISTS (SELECT FROM v_predictif_mois WHERE nb_interventions=2 AND economie_tnd=400) THEN
@@ -120,10 +171,18 @@ BEGIN
        OR EXISTS (SELECT FROM v_citoyens_engages WHERE id_citoyen=11) THEN
         RAISE EXCEPTION 'Classement des citoyens incorrect';
     END IF;
-    IF (SELECT count(*) FROM v_trajets_co2) <> 10 OR (SELECT min(economie_co2_kg) FROM v_trajets_co2) <> 2.1 THEN
+    -- Départ futur exclu, départ à l'instant retenu ; les 4 trajets planifiés
+    -- (économies annoncées les plus fortes) n'apparaissent pas.
+    IF (SELECT count(*) FROM v_trajets_co2) <> 10
+       OR (SELECT id_trajet FROM v_trajets_co2 ORDER BY economie_co2_kg DESC, id_trajet LIMIT 1) <> 9002
+       OR EXISTS (SELECT FROM v_trajets_co2 v JOIN trajet t USING (id_trajet) WHERE t.date_depart > now())
+       OR EXISTS (SELECT FROM v_trajets_co2 WHERE id_trajet IN (9001,61,62,63,64))
+       OR (SELECT array_agg(id_trajet ORDER BY economie_co2_kg DESC, id_trajet) FROM v_trajets_co2) IS DISTINCT FROM (
+           SELECT array_agg(id_trajet ORDER BY economie_co2_kg DESC, id_trajet) FROM (SELECT id_trajet, economie_co2_kg FROM trajet WHERE date_depart <= now()
+                                              ORDER BY economie_co2_kg DESC, id_trajet LIMIT 10) s) THEN
         RAISE EXCEPTION 'Classement des trajets incorrect';
     END IF;
-    RAISE NOTICE 'OK : remplacement du dernier intervenant et résultats des six vues';
+    RAISE NOTICE 'OK : remplacement du dernier intervenant, départs futurs exclus et résultats des six vues';
 END;
 $$;
 ROLLBACK;

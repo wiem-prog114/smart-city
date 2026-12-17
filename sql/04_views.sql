@@ -29,11 +29,14 @@ FROM intervention
 WHERE nature='prédictive' AND date_intervention >= date_trunc('month',now(),'Africa/Tunis')
   AND date_intervention <= now();
 
--- Départage stable par identifiant ; tous les trajets représentent des déplacements effectués.
+-- Départage stable par identifiant.
 CREATE VIEW v_citoyens_engages AS
 SELECT id_citoyen, nom, score_engagement FROM citoyen
 ORDER BY score_engagement DESC, id_citoyen LIMIT 10;
+-- Un trajet planifié (départ après maintenant) n'a encore rien économisé :
+-- il est exclu. Un trajet parti à l'instant même ou en cours est retenu.
 CREATE VIEW v_trajets_co2 AS
 SELECT id_trajet, plaque, origine, destination, economie_co2_kg FROM trajet
+WHERE date_depart <= now()
 ORDER BY economie_co2_kg DESC, id_trajet LIMIT 10;
 COMMIT;

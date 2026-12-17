@@ -1,74 +1,74 @@
-Subquery Scan on v_carte_pollution  (cost=69.32..72.92 rows=160 width=75) (actual time=2.193..2.209 rows=12.00 loops=1)
+Subquery Scan on v_carte_pollution  (cost=68.77..72.37 rows=160 width=75) (actual time=1.224..1.234 rows=12.00 loops=1)
   Buffers: shared hit=12
-  ->  HashAggregate  (cost=69.32..71.32 rows=160 width=79) (actual time=2.192..2.205 rows=12.00 loops=1)
+  ->  HashAggregate  (cost=68.77..70.77 rows=160 width=79) (actual time=1.223..1.232 rows=12.00 loops=1)
         Group Key: c.uuid_capteur, a.code_arrondissement
         Batches: 1  Memory Usage: 40kB
         Buffers: shared hit=12
-        ->  Hash Join  (cost=3.28..61.36 rows=1062 width=52) (actual time=0.111..1.510 rows=1152.00 loops=1)
+        ->  Hash Join  (cost=3.28..60.92 rows=1047 width=53) (actual time=0.078..0.873 rows=1152.00 loops=1)
               Hash Cond: (c.code_arrondissement = a.code_arrondissement)
               Buffers: shared hit=12
-              ->  Hash Join  (cost=2.19..54.52 rows=1062 width=39) (actual time=0.070..0.911 rows=1152.00 loops=1)
+              ->  Hash Join  (cost=2.19..54.17 rows=1047 width=40) (actual time=0.051..0.539 rows=1152.00 loops=1)
                     Hash Cond: (m.uuid_capteur = c.uuid_capteur)
                     Buffers: shared hit=11
-                    ->  Index Only Scan using mesure_pm25_instant_idx on mesure m  (cost=0.29..49.53 rows=1062 width=21) (actual time=0.022..0.325 rows=1152.00 loops=1)
+                    ->  Index Only Scan using mesure_pm25_instant_idx on mesure m  (cost=0.29..49.23 rows=1047 width=22) (actual time=0.013..0.164 rows=1152.00 loops=1)
                           Index Cond: ((instant > (now() - '24:00:00'::interval)) AND (instant <= now()))
                           Heap Fetches: 0
                           Index Searches: 1
                           Buffers: shared hit=10
-                    ->  Hash  (cost=1.40..1.40 rows=40 width=34) (actual time=0.042..0.043 rows=40.00 loops=1)
+                    ->  Hash  (cost=1.40..1.40 rows=40 width=34) (actual time=0.029..0.029 rows=40.00 loops=1)
                           Buckets: 1024  Batches: 1  Memory Usage: 11kB
                           Buffers: shared hit=1
-                          ->  Seq Scan on capteur c  (cost=0.00..1.40 rows=40 width=34) (actual time=0.015..0.027 rows=40.00 loops=1)
+                          ->  Seq Scan on capteur c  (cost=0.00..1.40 rows=40 width=34) (actual time=0.014..0.019 rows=40.00 loops=1)
                                 Buffers: shared hit=1
-              ->  Hash  (cost=1.04..1.04 rows=4 width=17) (actual time=0.035..0.036 rows=4.00 loops=1)
+              ->  Hash  (cost=1.04..1.04 rows=4 width=17) (actual time=0.022..0.022 rows=4.00 loops=1)
                     Buckets: 1024  Batches: 1  Memory Usage: 9kB
                     Buffers: shared hit=1
-                    ->  Seq Scan on arrondissement a  (cost=0.00..1.04 rows=4 width=17) (actual time=0.027..0.029 rows=4.00 loops=1)
+                    ->  Seq Scan on arrondissement a  (cost=0.00..1.04 rows=4 width=17) (actual time=0.013..0.014 rows=4.00 loops=1)
                           Buffers: shared hit=1
 Planning:
   Buffers: shared hit=6
-Planning Time: 0.626 ms
-Execution Time: 2.288 ms
-Sort  (cost=66.80..66.81 rows=4 width=45) (actual time=1.267..1.270 rows=3.00 loops=1)
+Planning Time: 0.326 ms
+Execution Time: 1.299 ms
+Sort  (cost=66.29..66.30 rows=4 width=45) (actual time=1.035..1.037 rows=3.00 loops=1)
   Sort Key: v_zones_polluees.pm25_moyen DESC, v_zones_polluees.arrondissement
   Sort Method: quicksort  Memory: 25kB
   Buffers: shared hit=12
-  ->  Subquery Scan on v_zones_polluees  (cost=66.67..66.76 rows=4 width=45) (actual time=1.256..1.261 rows=3.00 loops=1)
+  ->  Subquery Scan on v_zones_polluees  (cost=66.16..66.25 rows=4 width=45) (actual time=1.026..1.030 rows=3.00 loops=1)
         Buffers: shared hit=12
-        ->  HashAggregate  (cost=66.67..66.72 rows=4 width=49) (actual time=1.255..1.259 rows=3.00 loops=1)
+        ->  HashAggregate  (cost=66.16..66.21 rows=4 width=49) (actual time=1.025..1.029 rows=3.00 loops=1)
               Group Key: a.code_arrondissement
               Batches: 1  Memory Usage: 32kB
               Buffers: shared hit=12
-              ->  Hash Join  (cost=3.28..61.36 rows=1062 width=22) (actual time=0.066..0.903 rows=1152.00 loops=1)
+              ->  Hash Join  (cost=3.28..60.92 rows=1047 width=23) (actual time=0.089..0.757 rows=1152.00 loops=1)
                     Hash Cond: (c.code_arrondissement = a.code_arrondissement)
                     Buffers: shared hit=12
-                    ->  Hash Join  (cost=2.19..54.52 rows=1062 width=9) (actual time=0.041..0.560 rows=1152.00 loops=1)
+                    ->  Hash Join  (cost=2.19..54.17 rows=1047 width=10) (actual time=0.058..0.458 rows=1152.00 loops=1)
                           Hash Cond: (m.uuid_capteur = c.uuid_capteur)
                           Buffers: shared hit=11
-                          ->  Index Only Scan using mesure_pm25_instant_idx on mesure m  (cost=0.29..49.53 rows=1062 width=21) (actual time=0.014..0.195 rows=1152.00 loops=1)
+                          ->  Index Only Scan using mesure_pm25_instant_idx on mesure m  (cost=0.29..49.23 rows=1047 width=22) (actual time=0.022..0.167 rows=1152.00 loops=1)
                                 Index Cond: ((instant > (now() - '24:00:00'::interval)) AND (instant <= now()))
                                 Heap Fetches: 0
                                 Index Searches: 1
                                 Buffers: shared hit=10
-                          ->  Hash  (cost=1.40..1.40 rows=40 width=20) (actual time=0.023..0.023 rows=40.00 loops=1)
+                          ->  Hash  (cost=1.40..1.40 rows=40 width=20) (actual time=0.025..0.025 rows=40.00 loops=1)
                                 Buckets: 1024  Batches: 1  Memory Usage: 11kB
                                 Buffers: shared hit=1
-                                ->  Seq Scan on capteur c  (cost=0.00..1.40 rows=40 width=20) (actual time=0.008..0.015 rows=40.00 loops=1)
+                                ->  Seq Scan on capteur c  (cost=0.00..1.40 rows=40 width=20) (actual time=0.007..0.012 rows=40.00 loops=1)
                                       Buffers: shared hit=1
-                    ->  Hash  (cost=1.04..1.04 rows=4 width=17) (actual time=0.022..0.023 rows=4.00 loops=1)
+                    ->  Hash  (cost=1.04..1.04 rows=4 width=17) (actual time=0.017..0.017 rows=4.00 loops=1)
                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
                           Buffers: shared hit=1
-                          ->  Seq Scan on arrondissement a  (cost=0.00..1.04 rows=4 width=17) (actual time=0.017..0.018 rows=4.00 loops=1)
+                          ->  Seq Scan on arrondissement a  (cost=0.00..1.04 rows=4 width=17) (actual time=0.013..0.014 rows=4.00 loops=1)
                                 Buffers: shared hit=1
 Planning:
   Buffers: shared hit=6
-Planning Time: 0.398 ms
-Execution Time: 1.321 ms
-Aggregate  (cost=2.86..2.87 rows=1 width=40) (actual time=0.033..0.034 rows=1.00 loops=1)
+Planning Time: 0.293 ms
+Execution Time: 1.076 ms
+Aggregate  (cost=2.86..2.87 rows=1 width=40) (actual time=0.051..0.052 rows=1.00 loops=1)
   Buffers: shared hit=2
-  ->  Seq Scan on intervention  (cost=0.00..2.85 rows=2 width=5) (actual time=0.016..0.029 rows=2.00 loops=1)
+  ->  Seq Scan on intervention  (cost=0.00..2.85 rows=2 width=5) (actual time=0.030..0.045 rows=2.00 loops=1)
         Filter: ((nature = 'prédictive'::text) AND (date_intervention <= now()) AND (date_intervention >= date_trunc('month'::text, now(), 'Africa/Tunis'::text)))
         Rows Removed by Filter: 32
         Buffers: shared hit=2
-Planning Time: 0.124 ms
-Execution Time: 0.051 ms
+Planning Time: 0.165 ms
+Execution Time: 0.072 ms

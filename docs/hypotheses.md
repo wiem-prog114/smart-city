@@ -1,10 +1,11 @@
-# Hypothèses de travail
+# Hypothèses et décisions
 
-Ces choix sont provisoires et doivent être validés par l'enseignant ; ils ne remplacent pas les exigences du sujet.
+L'enseignant ne pouvant pas être consulté, ces choix sont **arrêtés** pour le projet. Chacun est justifié ci-dessous ; aucun ne contredit une exigence explicite du sujet. Une remise en cause ultérieure passe par une nouvelle version de ce document et du [contrat des vues](contrat_vues.md).
 
 | Hypothèse | Raison |
 |---|---|
-| Une zone correspond à un arrondissement. | L'arrondissement est déjà l'échelle demandée pour la disponibilité. |
+| Une zone correspond à un arrondissement. Les zones du jeu de données sont **fictives** : leurs noms évoquent des quartiers de Sousse, sans limites ni codes officiels. | L'arrondissement est déjà l'échelle demandée pour la disponibilité ; le scénario Neo-Sousse 2030 est fictif. |
+| L'arrondissement d'un capteur est un **rattachement administratif déclaré à l'installation**, et non un calcul à partir de ses coordonnées GPS. | Les coordonnées sont approximatives ; un capteur en limite de zone pourrait être classé dans la mauvaise zone. Le rattachement déclaré est la donnée de référence, d'où `uuid_capteur → code_arrondissement` sans DF `(latitude, longitude) → code_arrondissement`. |
 | La pollution correspond à la moyenne des mesures de PM2.5 des dernières 24 heures. | Il faut un indicateur et une fenêtre communs pour comparer les zones. |
 | La disponibilité est le nombre de capteurs actifs divisé par le nombre total de capteurs, selon leur statut actuel. | Le statut courant permet de calculer un indicateur immédiatement interprétable. |
 | Le propriétaire est une seule entité munie d'un type : municipalité ou partenaire privé. | Les deux catégories ont les mêmes informations décrites dans le sujet. |
@@ -16,9 +17,13 @@ Ces choix sont provisoires et doivent être validés par l'enseignant ; ils ne r
 | Les meilleurs trajets sont les 10 premiers selon l'économie de CO2. | L'économie de CO2 répond directement à la question métier. |
 | Le suivi des véhicules utilise des positions horodatées. | L'horodatage permet de retrouver l'évolution de leur position. |
 | Les durées sont en minutes, les montants en TND et le CO2 en kg. | Des unités communes facilitent les comparaisons et les affichages. |
+| Toute valeur de mesure est positive ou nulle ; le score d'engagement aussi. | Les cinq grandeurs du parc sont des quantités physiques non négatives ; un score nul signifie « aucun engagement ». Une valeur négative est une erreur de saisie ou de capteur. |
+| Un trajet dont le départ est postérieur à maintenant est planifié : il n'entre pas dans le classement CO2. Un trajet parti, même en cours, y entre. | Un déplacement qui n'a pas commencé n'a rien économisé ; le sujet demande les trajets à plus forte économie, donc des trajets réalisés. |
+| Un capteur actif sans aucune mesure depuis 24 h est signalé comme « sans relevé récent ». | Même fenêtre que le tableau de bord ; elle couvre aussi les capteurs à émission horaire. |
 
-## Points à confirmer
+## Décisions sur les points ambigus du sujet
 
-- Le sujet demande une économie « générée » : une économie estimée n'est pas nécessairement une économie réellement constatée. Confirmer si cette approximation est acceptée.
-- « Exactement un validateur » s'applique à chaque intervention ; conformément au document de passation, un technicien peut valider plusieurs interventions. La mention « 1:1 » dans la demande désigne ici le rôle côté intervention, et non l'unicité globale du technicien ; à confirmer.
-- Le sujet place la date d'installation dans la liste accompagnant le propriétaire ; son rattachement au capteur est une interprétation à faire valider.
+- **Économie « générée » → économie estimée.** Le modèle ne contient aucune mesure d'économie réellement constatée, et le sujet ne dit pas comment la constater. On retient la somme des économies estimées des interventions prédictives, et l'interface l'affiche explicitement comme une **estimation** ([contrat](contrat_vues.md)). Le coût des mêmes interventions est mis en regard dans `sql/07_analyses.sql`.
+- **Validateur : `1:1` côté intervention, `0:n` côté technicien.** « Exactement un validateur » porte sur chaque intervention ; rien n'interdit à un même technicien de valider plusieurs opérations, et l'imposer rendrait le parc ingérable avec peu de techniciens. Le validateur reste distinct de tous les intervenants (contrôle par déclencheur).
+- **Date d'installation sur le capteur.** Un propriétaire qui possède deux capteurs peut les avoir installés à des dates différentes ; la placer sur le propriétaire créerait une DF fausse. Le sujet la cite près du propriétaire, mais elle ne peut décrire que le capteur.
+- **PM2.5 sur 24 h.** C'est le polluant de référence le plus courant pour la qualité de l'air urbaine, et les capteurs d'air du parc le mesurent tous ; 24 h correspond à la durée de référence de ses valeurs guides journalières.

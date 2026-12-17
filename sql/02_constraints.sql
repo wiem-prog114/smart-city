@@ -23,8 +23,16 @@ ALTER TABLE intervention
     );
 ALTER TABLE trajet ADD CONSTRAINT trajet_quantites
     CHECK (duree_min > 0 AND economie_co2_kg >= 0 AND economie_co2_kg <> 'NaN');
-ALTER TABLE mesure ADD CONSTRAINT mesure_finie CHECK (valeur NOT IN ('NaN','Infinity','-Infinity'));
-ALTER TABLE citoyen ADD CONSTRAINT score_fini CHECK (score_engagement NOT IN ('NaN','Infinity','-Infinity'));
+-- Toutes les grandeurs du parc (concentration, débit, puissance, remplissage,
+-- éclairement) sont des quantités physiques non négatives. NaN est rejeté à
+-- part : PostgreSQL le classe au-dessus de tout nombre, donc NaN >= 0.
+ALTER TABLE mesure
+    ADD CONSTRAINT mesure_finie CHECK (valeur NOT IN ('NaN','Infinity','-Infinity')),
+    ADD CONSTRAINT mesure_valeur_positive CHECK (valeur >= 0);
+-- Le score fourni est une note d'engagement : 0 signifie « aucun engagement ».
+ALTER TABLE citoyen
+    ADD CONSTRAINT score_fini CHECK (score_engagement NOT IN ('NaN','Infinity','-Infinity')),
+    ADD CONSTRAINT score_positif CHECK (score_engagement >= 0);
 
 -- Une modification d'équipe écrit la ligne parente. Ainsi deux transactions
 -- retirant chacune un intervenant ne peuvent pas toutes deux valider sur un

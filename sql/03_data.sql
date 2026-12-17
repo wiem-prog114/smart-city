@@ -1,23 +1,57 @@
--- Scénario fictif à Sousse ; now() est stable pendant toute la transaction.
+-- Scénario fictif Neo-Sousse 2030 ; now() est stable pendant toute la transaction.
+-- Les quatre zones sont fictives : leurs noms évoquent des quartiers de Sousse,
+-- mais ni leurs limites ni leurs codes ne sont des découpages officiels.
 BEGIN;
 SET LOCAL TIME ZONE 'Africa/Tunis';
+
+-- Générateur PM2.5 de démonstration, hors des 15 relations du modèle.
+-- La valeur dépend seulement de la zone, du numéro de site et de l'instant
+-- absolu : un même relevé a toujours la même valeur, quel que soit le jour
+-- du chargement. md5 sert de bruit pseudo-aléatoire stable (pas de random()).
+CREATE SCHEMA demo;
+CREATE FUNCTION demo.pm25(zone text, site int, t timestamptz) RETURNS numeric
+LANGUAGE sql IMMUTABLE STRICT AS $$
+    WITH p AS (
+        SELECT floor(extract(epoch FROM t)/900)::bigint AS q,
+               extract(hour FROM t AT TIME ZONE 'Africa/Tunis')
+               + extract(minute FROM t AT TIME ZONE 'Africa/Tunis')/60.0 AS h,
+               extract(isodow FROM t AT TIME ZONE 'Africa/Tunis') AS jour,
+               md5(site||':'||floor(extract(epoch FROM t)/900)::bigint) AS empreinte
+    )
+    SELECT round(greatest(0,
+             CASE zone WHEN 'MED' THEN 30 WHEN 'RYD' THEN 16 ELSE 22 END  -- fond de la zone
+           + (site%10-1)*1.5                                             -- écart propre au site
+           + 9*exp(-power(h-8,2)/2) + 7*exp(-power(h-18,2)/2)            -- pointes de trafic
+           - CASE WHEN h < 5 THEN 3 ELSE 0 END                           -- creux nocturne
+           - CASE WHEN jour >= 6 THEN 2.5 ELSE 0 END                     -- week-end
+           + CASE WHEN (q/8 + site*5) % 37 = 0 THEN 18 ELSE 0 END        -- épisode de 2 h
+           + 8*(('x'||substr(empreinte,1,8))::bit(32)::bigint/4294967296.0
+              + ('x'||substr(empreinte,9,8))::bit(32)::bigint/4294967296.0 - 1)  -- bruit ±8
+           )::numeric, 1)
+    FROM p
+$$;
+
 INSERT INTO arrondissement VALUES
     ('MED','Sousse Médina'), ('RYD','Sousse Riadh'), ('JWH','Sousse Jawhara'), ('SNO','Sousse Nord');
 INSERT INTO proprietaire VALUES
     (1,'Municipalité de Sousse','municipalité','1','Place de la Municipalité','Sousse','4000','+21673000001','ville@example.org'),
     (2,'Sahel Air Services','partenaire privé','12','Avenue des Orangers','Sousse','4054','+21673000002','air@example.org');
--- Points de démonstration groupés autour de la médina, de Riadh, de Jawhara
--- et de Khézama au nord ; ce ne sont pas des bornes officielles.
-WITH quartiers(code,lot,lat,lon) AS (VALUES
-    ('MED',0,35.8251,10.6372), ('RYD',1,35.7958,10.5960),
-    ('JWH',2,35.8273,10.6070), ('SNO',3,35.8576,10.6035)
+-- Points de démonstration groupés par zone. L'arrondissement est déclaré à
+-- l'installation, il n'est pas déduit de ces coordonnées approchées.
+-- Disponibilité différente par zone : à partir du site m, maintenance ;
+-- à partir du site h, hors service. Les sondes d'air (sites 1 à 4) restent actives.
+WITH quartiers(code,lot,lat,lon,m,h) AS (VALUES
+    ('MED',0,35.8251,10.6372,10,10),  -- 9 actifs sur 10
+    ('RYD',1,35.7958,10.5960, 8,10),  -- 7 actifs sur 10
+    ('JWH',2,35.8273,10.6070, 9,10),  -- 8 actifs sur 10
+    ('SNO',3,35.8576,10.6035, 6, 9)   -- 5 actifs sur 10
 )
 INSERT INTO capteur
 SELECT ('00000000-0000-4000-8000-'||lpad((10*lot+i)::text,12,'0'))::uuid,
        CASE WHEN i<=4 AND code<>'SNO' THEN 'qualité de l’air'
             ELSE (ARRAY['trafic','énergie','déchets','éclairage'])[1+(i-1)%4] END,
        lat + ((i-1)/2-2)*0.0007, lon + ((i-1)%2*2-1)*0.0009 + (i-1)/2*0.0002,
-       CASE i WHEN 9 THEN 'en maintenance' WHEN 10 THEN 'hors service' ELSE 'actif' END,
+       CASE WHEN i>=h THEN 'hors service' WHEN i>=m THEN 'en maintenance' ELSE 'actif' END,
        current_date-(390+10*lot+i), CASE WHEN i<=4 AND code<>'SNO' THEN 2 ELSE 1 END, code
 FROM quartiers CROSS JOIN generate_series(1,10) AS site(i);
 INSERT INTO grandeur VALUES
@@ -31,14 +65,13 @@ WITH quarts AS (
 )
 INSERT INTO mesure
 SELECT uuid_capteur,'PM2.5',t,
-       (CASE code_arrondissement WHEN 'MED' THEN 32 WHEN 'RYD' THEN 17 ELSE 23 END)
-       + (right(uuid_capteur::text,1)::int-1)*1.5
-       + CASE WHEN extract(hour FROM t) IN (7,8,17,18) THEN 6 ELSE 0 END
-       + CASE WHEN extract(isodow FROM t)>=6 THEN -2 ELSE 0 END
+       demo.pm25(code_arrondissement, right(uuid_capteur::text,2)::int, t)
 FROM quarts CROSS JOIN capteur WHERE type='qualité de l’air';
 
 -- Les autres dispositifs remontent une valeur horaire. Sousse Nord reste
 -- sans télémétrie ; les appareils indisponibles ont cessé d'émettre hier.
+-- Le compteur de trafic 25 (Jawhara) est déclaré actif mais muet depuis 48 h :
+-- cas de panne silencieuse repéré par 07_analyses.sql.
 WITH heures AS (
     SELECT date_trunc('hour',now())-n*interval '1 hour' AS t,n FROM generate_series(0,167) AS g(n)
 )
@@ -49,7 +82,9 @@ SELECT uuid_capteur, CASE type WHEN 'trafic' THEN 'DEBIT' WHEN 'énergie' THEN '
                  WHEN 'énergie' THEN 12+(n%7)*0.6 WHEN 'déchets' THEN 25+(167-n)%48
                  ELSE CASE WHEN extract(hour FROM t) BETWEEN 7 AND 17 THEN 2100 ELSE 25 END END
 FROM heures CROSS JOIN capteur
-WHERE type<>'qualité de l’air' AND code_arrondissement<>'SNO' AND (statut='actif' OR n>=24);
+WHERE type<>'qualité de l’air' AND code_arrondissement<>'SNO'
+  AND CASE WHEN uuid_capteur='00000000-0000-4000-8000-000000000025' THEN n>=48
+           WHEN statut='actif' THEN true ELSE n>=24 END;
 INSERT INTO technicien VALUES
     ('T01','Rim Amri','AIR-24-016'), ('T02','Sami Khelifi','IOT-25-034'), ('T03','Noura Mabrouk','MAINT-24-019');
 -- GREATEST conserve les deux opérations dans le mois tunisien même le 1er.
@@ -81,6 +116,8 @@ INSERT INTO effectue
 SELECT id_intervention, CASE WHEN id_intervention%2=0 THEN 'T01' ELSE 'T02' END
 FROM intervention WHERE id_intervention>=10;
 
+-- 30 profils fictifs. Les 12 premiers fixent le haut du classement (ex æquo
+-- à 74 au dixième rang) ; les suivants descendent jusqu'au score minimal 0.
 INSERT INTO citoyen
 SELECT i, nom, (4+i)::text, rue, 'Sousse', cp, '+2167301'||lpad(i::text,4,'0'),
        'profil'||i||'@example.org', score
@@ -91,25 +128,63 @@ FROM (VALUES
     (7,'Nour Hamdi','Rue du Ribat','4000',82),(8,'Hatem Chérif','Rue des Jasmins','4023',79),
     (9,'Meriem Dridi','Rue du Marché','4000',76),(10,'Ala Rekik','Rue du Stade','4054',74),
     (11,'Sarrah Gharbi','Rue Ibn Khaldoun','4023',74),(12,'Ali Mejri','Rue de la Poste','4000',69)
-) AS profils(i,nom,rue,cp,score);
+) AS profils(i,nom,rue,cp,score)
+UNION ALL
+SELECT i,
+       (ARRAY['Rania','Karim','Lina','Farès','Hiba','Mehdi','Yasmine','Bilel','Emna',
+              'Walid','Asma','Nizar','Chaïma','Anis','Olfa','Skander','Mariem','Tarek'])[i-12]||' '||
+       (ARRAY['Hammami','Zouari','Kefi','Baccouche','Gharsalli','Ayadi','Belhadj','Chaabane','Maalej',
+              'Sfar','Turki','Khemiri','Bouslama','Guesmi','Nasri','Jaziri','Ouni','Ferchichi'])[i-12],
+       (4+i)::text,
+       (ARRAY['Rue des Oliviers','Avenue de la République','Rue de Monastir','Rue des Orangers','Rue de Kairouan'])[1+i%5],
+       'Sousse', (ARRAY['4000','4011','4023','4051','4054'])[1+i%5],
+       '+2167301'||lpad(i::text,4,'0'), 'profil'||i||'@example.org',
+       CASE WHEN i=30 THEN 0 ELSE 70-(i-13)*3.5 END
+FROM generate_series(13,30) AS g(i);
 INSERT INTO preference_mobilite VALUES (1,'marche'),(1,'vélo'),(2,'bus'),(3,'vélo'),(7,'marche');
-INSERT INTO consultation VALUES (1,'Pistes cyclables à Sousse',current_date-10),(2,'Piétonnisation de la médina',current_date-5);
-INSERT INTO participe_a VALUES (1,1,now()-interval '10 days'),(1,2,now()-interval '5 days'),(3,2,now()-interval '5 days');
+INSERT INTO preference_mobilite
+SELECT i, (ARRAY['marche','vélo','bus','covoiturage'])[1+i%4] FROM generate_series(13,30) AS g(i)
+UNION ALL
+SELECT i, 'navette autonome' FROM generate_series(13,30) AS g(i) WHERE i%3=0;
+
+-- Huit consultations passées. Participation le jour annoncé, entre 9 h et 19 h.
+-- (i + 3c) mod 4 = 0 donne exactement 60 couples citoyen–consultation.
+INSERT INTO consultation VALUES
+    (1,'Pistes cyclables à Sousse',current_date-170), (2,'Piétonnisation de la médina',current_date-150),
+    (3,'Horaires des navettes autonomes',current_date-120), (4,'Tri sélectif dans les quartiers',current_date-95),
+    (5,'Éclairage public intelligent',current_date-70), (6,'Stationnement près de la gare',current_date-45),
+    (7,'Qualité de l’air aux abords des écoles',current_date-20), (8,'Budget participatif 2027',current_date-5);
+INSERT INTO participe_a
+SELECT i, c, date_consultation + time '09:00' + ((37*i+11*c)%600)*interval '1 minute'
+FROM generate_series(1,30) AS g(i) CROSS JOIN consultation co(c, intitule, date_consultation)
+WHERE (i+3*c)%4 = 0;
+
 INSERT INTO vehicule VALUES
-    ('241 TU 3100','Navette autonome','électricité'),('241 TU 3101','Utilitaire autonome','électricité');
+    ('241 TU 3100','Navette autonome','électricité'), ('241 TU 3101','Utilitaire autonome','électricité'),
+    ('242 TU 1520','Bus municipal','hybride'), ('243 TU 0877','Navette autonome','électricité');
+-- 60 trajets effectués sur environ 7 jours et 4 trajets planifiés. Les
+-- planifiés ont les plus fortes économies annoncées : v_trajets_co2 doit les ignorer.
+WITH lieux(l) AS (SELECT ARRAY['Gare de Sousse','Port de Sousse','Bab Bhar','Boujaafar','Jawhara',
+                               'Hôpital Sahloul','Riadh','Zone industrielle','Médina','Sahloul']),
+     courses AS (SELECT i, 10+(13*i)%30 AS minutes FROM generate_series(1,60) AS g(i))
 INSERT INTO trajet
-SELECT i, CASE WHEN i%2=1 THEN '241 TU 3100' ELSE '241 TU 3101' END,
-       now()-i*interval '2 hours', origine, destination, minutes, kg
-FROM (VALUES
-    (1,'Gare de Sousse','Port de Sousse',18,2.4),(2,'Riadh','Zone industrielle',31,4.8),
-    (3,'Bab Bhar','Boujaafar',17,2.6),(4,'Jawhara','Hôpital Sahloul',22,3.2),
-    (5,'Boujaafar','Gare de Sousse',15,2.1),(6,'Port de Sousse','Riadh',34,5.6),
-    (7,'Sahloul','Bab Bhar',26,3.9),(8,'Jawhara','Riadh',24,3.5),
-    (9,'Médina','Boujaafar',13,1.8),(10,'Port de Sousse','Jawhara',29,4.1),
-    (11,'Gare de Sousse','Médina',10,1.2),(12,'Riadh','Sahloul',27,4.0)
-) AS courses(i,origine,destination,minutes,kg);
-INSERT INTO position VALUES
-    ('241 TU 3100',now()-interval '5 minutes',35.8300,10.6381),
-    ('241 TU 3100',now()-interval '1 minute',35.8311,10.6390),
-    ('241 TU 3101',now()-interval '1 minute',35.8001,10.5991);
+SELECT i, (ARRAY['241 TU 3100','241 TU 3101','242 TU 1520','243 TU 0877'])[1+i%4],
+       now()-i*interval '3 hours'-((11*i)%60)*interval '1 minute',
+       l[1+(3*i)%10], l[1+(7*i+4+CASE WHEN (i+1)%5=0 THEN 1 ELSE 0 END)%10],
+       minutes, round(minutes*0.15+((17*i)%9)/10.0,2)
+FROM courses CROSS JOIN lieux
+UNION ALL
+SELECT 60+k, (ARRAY['241 TU 3100','241 TU 3101','242 TU 1520','243 TU 0877'])[k],
+       now()+k*interval '6 hours', 'Gare de Sousse', 'Zone industrielle', 45, 10.2-0.7*k
+FROM generate_series(1,4) AS p(k);
+
+-- 30 positions par véhicule, une toutes les 2 minutes sur la dernière heure.
+WITH depart(plaque,lat,lon,dlat,dlon) AS (VALUES
+    ('241 TU 3100',35.8300,10.6381, 0.00030, 0.00012), ('241 TU 3101',35.8001,10.5991, 0.00018,-0.00025),
+    ('242 TU 1520',35.8250,10.6080,-0.00022, 0.00020), ('243 TU 0877',35.8560,10.6030,-0.00028,-0.00010)
+)
+INSERT INTO position
+SELECT plaque, date_trunc('minute',now())-n*interval '2 minutes',
+       round(lat+(29-n)*dlat,6), round(lon+(29-n)*dlon+0.0002*sin(n/3.0)::numeric,6)
+FROM depart CROSS JOIN generate_series(0,29) AS g(n);
 COMMIT;
