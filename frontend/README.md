@@ -17,10 +17,28 @@ pip install -r frontend\requirements.txt
 Les paramètres de connexion sont les variables standard de libpq : `PGHOST`, `PGPORT`, `PGUSER` et `PGDATABASE` (par défaut `smart_city_q9`). Ces variables peuvent être définies dans la session ou dans un fichier `frontend\.env`, qui est facultatif et ignoré par git :
 
 ```powershell
-Copy-Item frontend\.env.example frontend\.env   # localhost:5433, postgres, smart_city_q9
+Copy-Item frontend\.env.example frontend\.env   # localhost:5433, smartcity_lecture, smart_city_q9
 ```
 
-Le mot de passe ne figure jamais dans le dépôt. Il se place dans `%APPDATA%\postgresql\pgpass.conf`, sous la forme `localhost:5433:*:postgres:MOT_DE_PASSE`. Le serveur doit être démarré, et la base chargée avec `sql/01` à `04` (voir le [README](../README.md#exécuter-q9)). Si la base est injoignable, l'application l'indique en clair, avec les paramètres à vérifier.
+Le mot de passe ne figure jamais dans le dépôt. Il se place dans `%APPDATA%\postgresql\pgpass.conf`, sous la forme `localhost:5433:*:smartcity_lecture:MOT_DE_PASSE`. Le serveur doit être démarré, et la base chargée avec `sql/01` à `04` (voir le [README](../README.md#exécuter-q9)). Si la base est injoignable, l'application l'indique en clair, avec les paramètres à vérifier.
+
+### Rôle de connexion en lecture seule
+
+L'application se connecte avec le rôle `smartcity_lecture`, pas avec `postgres`. Ce rôle :
+- ne peut que lire les six vues du contrat et les quatre tables lues par les analyses (`mesure`, `capteur`, `arrondissement`, `intervention`) ;
+- n'a aucun accès à `citoyen`, `trajet`, `technicien` ni aux autres tables ;
+- démarre chaque session en `default_transaction_read_only`.
+
+Les analyses sont des requêtes, pas des vues : c'est pourquoi ces tables lui sont accordées.
+
+Pour créer le rôle, exécutez les commandes suivantes une fois par base, en superutilisateur, depuis la racine du dépôt. Le script est rejouable.
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -U postgres -d smart_city_q9 -f sql/08_role_lecture.sql
+psql -X -U postgres -d smart_city_q9 -c "\password smartcity_lecture"
+```
+
+Ajoutez ensuite la ligne `localhost:5433:*:smartcity_lecture:MOT_DE_PASSE` à `%APPDATA%\postgresql\pgpass.conf`. Le rôle est global au serveur, mais ses droits sont propres à chaque base : après une reconstruction sous un nouveau nom de base, relancez `sql/08_role_lecture.sql` sur cette base. Pour vérifier les droits : `psql -X -v ON_ERROR_STOP=1 -U postgres -d smart_city_q9 -f sql/tests_role.sql`. Le script n'écrit rien en base.
 
 ## Lancement
 
@@ -45,7 +63,7 @@ Pour retrouver des données fraîches, rechargez la base comme dans le [README r
 $env:PGCLIENTENCODING = 'UTF8'
 $base = 'smart_city_q9_' + (Get-Date -Format 'yyyyMMdd')
 psql -X -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE $base TEMPLATE template0 ENCODING 'UTF8'"
-psql -X -v ON_ERROR_STOP=1 -d $base -f sql/01_schema.sql -f sql/02_constraints.sql -f sql/03_data.sql -f sql/04_views.sql -c "VACUUM (ANALYZE)" -f sql/explain.sql -f sql/06_indexes.sql -f sql/explain.sql -f sql/05_queries.sql -f sql/07_analyses.sql -f sql/tests.sql
+psql -X -v ON_ERROR_STOP=1 -d $base -f sql/01_schema.sql -f sql/02_constraints.sql -f sql/03_data.sql -f sql/04_views.sql -c "VACUUM (ANALYZE)" -f sql/explain.sql -f sql/06_indexes.sql -f sql/explain.sql -f sql/05_queries.sql -f sql/07_analyses.sql -f sql/tests.sql -f sql/08_role_lecture.sql -f sql/tests_role.sql
 $env:PGDATABASE = $base
 streamlit run frontend/app.py
 ```
