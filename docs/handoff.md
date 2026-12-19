@@ -4,7 +4,7 @@
 
 Q1–Q8 approuvées (commit `e0f8aa3`). Q9 reconstruite le 17 décembre 2026 sur **PostgreSQL 18.2** (`PostgreSQL 18.2 on x86_64-windows, compiled by msvc-19.44.35222, 64-bit`, serveur local `$HOME\pg_smartcity`, port 5433) à partir d’une base comptant **zéro table** dans `public`. Les cinq questions métier, les [six vues](contrat_vues.md) et les trois analyses de `sql/07_analyses.sql` sont exécutables.
 
-Wiem :   - Wiem : poser le tag v1.0-base, puis rédiger le rapport.
+Wiem : modélisation, base de données, back-end. Amal : front-end et relecture du contrat des vues.
 
 ## Prochaine étape
 
@@ -105,14 +105,13 @@ Décisions et validations :
       - sql/ reste inchangé : tests.sql compte toujours 40 capteurs.
   - Les tests (SQL et pytest) passent avant l'ETL, sur la base neuve.
   - Les valeurs générées sont celles de demo.pm25 : relancer le générateur puis l'ETL n'écrit rien de nouveau.
+  - Les sondes de Sousse Nord restent dans lancer.ps1 (scénario de démo) ; sql/ inchangé.
+  - lancer.ps1 validé sur le serveur $HOME\pg_smartcity (port 5433) le 19/12/2026 : tests SQL OK, pytest 27 + 39, 192 relevés chargés, Sousse Nord 0 → 2.
 Points restant à décider :
-  - Intégrer les sondes de Sousse Nord au parc de Q9 (03_data.sql et tests.sql), ou les laisser au script de démo.
-  - lancer.ps1 n'a pas encore tourné sur le serveur $HOME\pg_smartcity (port 5433).
+  - Aucun.
 Prochaine action et responsable :
-  - Wiem : lancer lancer.ps1 sur le port 5433, puis poser le tag v1.0-base.
-  - Ensuite, Amal est ajoutée au dépôt et travaille sur une branche design, sans modifier la base tant que le contrat des vues est respecté.
-  -  - Les sondes de Sousse Nord restent dans lancer.ps1 (scénario de démo) ; sql/ inchangé.
-  - lancer.ps1 validé sur le serveur $HOME\pg_smartcity (port 5433) le 19/12/2026.
+  - Wiem : tag v1.0-base posé ; rédaction du rapport.
+  - Amal : ajoutée au dépôt, design du tableau de bord sur la branche design (voir docs/passation_front.md).
 ```
 
 ## Note de séance — modèle à recopier
@@ -123,6 +122,6 @@ Auteur ou autrice :
 Terminé :
 Blocages :
 Décisions et validations :
-Points restant à décider : aucun
+Points restant à décider :
 Prochaine action et responsable :
 ```
