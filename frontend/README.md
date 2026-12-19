@@ -14,13 +14,13 @@ pip install -r frontend\requirements.txt
 
 ## Configuration
 
-Les paramètres de connexion sont les variables standard de libpq : `PGHOST`, `PGPORT`, `PGUSER` et `PGDATABASE` (par défaut `smart_city_q9`). Ces variables peuvent être définies dans la session ou dans un fichier `frontend\.env`, qui est facultatif et ignoré par git :
+Les paramètres de connexion sont les variables standard de libpq : `PGHOST`, `PGPORT`, `PGUSER` et `PGDATABASE`. La base de démo est `smart_city_demo`, partagée avec l'ETL et reconstruite par [`lancer.ps1`](../README.md#démarrage-rapide). Sans variable ni `.env`, `db.py` vise `smart_city_q9`. Ces variables peuvent être définies dans la session ou dans un fichier `frontend\.env`, qui est facultatif et ignoré par git :
 
 ```powershell
-Copy-Item frontend\.env.example frontend\.env   # localhost:5433, smartcity_lecture, smart_city_q9
+Copy-Item frontend\.env.example frontend\.env   # localhost:5433, smartcity_lecture, smart_city_demo
 ```
 
-Le mot de passe ne figure jamais dans le dépôt. Il se place dans `%APPDATA%\postgresql\pgpass.conf`, sous la forme `localhost:5433:*:smartcity_lecture:MOT_DE_PASSE`. Le serveur doit être démarré, et la base chargée avec `sql/01` à `04` (voir le [README](../README.md#exécuter-q9)). Si la base est injoignable, l'application l'indique en clair, avec les paramètres à vérifier.
+Le mot de passe ne figure jamais dans le dépôt. Il se place dans `%APPDATA%\postgresql\pgpass.conf`, sous la forme `localhost:5433:*:smartcity_lecture:MOT_DE_PASSE`. Le serveur doit être démarré, et la base construite par `lancer.ps1` (ou à la main avec `sql/01` à `04` puis `08`, voir le [README](../README.md#exécuter-q9)). Si la base est injoignable, l'application l'indique en clair, avec les paramètres à vérifier.
 
 ### Rôle de connexion en lecture seule
 
@@ -31,14 +31,14 @@ L'application se connecte avec le rôle `smartcity_lecture`, pas avec `postgres`
 
 Les analyses sont des requêtes, pas des vues : c'est pourquoi ces tables lui sont accordées.
 
-Pour créer le rôle, exécutez les commandes suivantes une fois par base, en superutilisateur, depuis la racine du dépôt. Le script est rejouable.
+`lancer.ps1` crée le rôle et ses droits sur `smart_city_demo`. Seul le mot de passe se définit à part, **une fois par serveur**. À la main, exécutez les commandes suivantes en superutilisateur, depuis la racine du dépôt (le script est rejouable).
 
 ```powershell
-psql -X -v ON_ERROR_STOP=1 -U postgres -d smart_city_q9 -f sql/08_role_lecture.sql
-psql -X -U postgres -d smart_city_q9 -c "\password smartcity_lecture"
+psql -X -v ON_ERROR_STOP=1 -U postgres -d smart_city_demo -f sql/08_role_lecture.sql
+psql -X -U postgres -d smart_city_demo -c "\password smartcity_lecture"
 ```
 
-Ajoutez ensuite la ligne `localhost:5433:*:smartcity_lecture:MOT_DE_PASSE` à `%APPDATA%\postgresql\pgpass.conf`. Le rôle est global au serveur, mais ses droits sont propres à chaque base : après une reconstruction sous un nouveau nom de base, relancez `sql/08_role_lecture.sql` sur cette base. Pour vérifier les droits : `psql -X -v ON_ERROR_STOP=1 -U postgres -d smart_city_q9 -f sql/tests_role.sql`. Le script n'écrit rien en base.
+Ajoutez ensuite la ligne `localhost:5433:*:smartcity_lecture:MOT_DE_PASSE` à `%APPDATA%\postgresql\pgpass.conf`. Le rôle est global au serveur, mais ses droits sont propres à chaque base : après une reconstruction sous un nouveau nom de base, relancez `sql/08_role_lecture.sql` sur cette base. Pour vérifier les droits : `psql -X -v ON_ERROR_STOP=1 -U postgres -d smart_city_demo -f sql/tests_role.sql`. Le script n'écrit rien en base.
 
 ## Lancement
 
@@ -53,22 +53,17 @@ L'application s'ouvre sur <http://localhost:8501>. Les données sont mises en ca
 Les données de démonstration de `sql/03_data.sql` sont **datées au moment du chargement** (relevés PM2.5 sur les heures qui précèdent `now()`), alors que les vues ne retiennent que les mesures des dernières 24 h. Une base chargée la veille n'a donc presque plus de relevés récents. L'application ne comble pas ce vide. Elle affiche les états vides tels quels :
 
 - carte et zones les plus polluées sans données : « Aucune mesure PM2.5 dans les dernières 24 h… », pas de carte vide ; l'indicateur « zone la plus polluée » affiche « — » ;
-- arrondissement filtré sans mesure (par exemple Sousse Nord, équipé mais sans relevé) : « Aucune mesure récente pour cet arrondissement » ;
+- arrondissement filtré sans mesure (par exemple Sousse Nord, équipé mais sans relevé avant l'ETL de démo) : « Aucune mesure récente pour cet arrondissement » ;
 - tableau ou analyse sans ligne : un message explicite à la place du tableau ;
 - `v_predictif_mois` à (0, 0) : ce n'est pas un état vide, les indicateurs affichent 0 et 0.000 TND.
 
-Pour retrouver des données fraîches, rechargez la base comme dans le [README racine](../README.md#reconstruction). La commande est reprise ici, depuis la racine du dépôt. Le README racine demande un **nouveau nom de base** à chaque reconstruction : indiquez-le ensuite à l'application avec `PGDATABASE` (ou dans `frontend\.env`).
+Pour retrouver des données fraîches, relancez [`lancer.ps1`](../README.md#démarrage-rapide) depuis la racine du dépôt. Le script reconstruit `smart_city_demo`, la contrôle, charge par l'ETL des relevés PM2.5 récents de Sousse Nord, puis ouvre l'application en `smartcity_lecture` :
 
 ```powershell
-$env:PGCLIENTENCODING = 'UTF8'
-$base = 'smart_city_q9_' + (Get-Date -Format 'yyyyMMdd')
-psql -X -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE $base TEMPLATE template0 ENCODING 'UTF8'"
-psql -X -v ON_ERROR_STOP=1 -d $base -f sql/01_schema.sql -f sql/02_constraints.sql -f sql/03_data.sql -f sql/04_views.sql -c "VACUUM (ANALYZE)" -f sql/explain.sql -f sql/06_indexes.sql -f sql/explain.sql -f sql/05_queries.sql -f sql/07_analyses.sql -f sql/tests.sql -f sql/08_role_lecture.sql -f sql/tests_role.sql
-$env:PGDATABASE = $base
-streamlit run frontend/app.py
+powershell -ExecutionPolicy Bypass -File .\lancer.ps1
 ```
 
-L'ETL (Q11) charge aujourd'hui une base séparée, `smart_city_etl`, si bien que le tableau de bord ne voit pas ses relevés ; les deux seront unifiés plus tard.
+Le tableau de bord et l'ETL (Q11) lisent la même base. Les relevés chargés par l'ETL apparaissent donc sur la carte, après **Actualiser** ou au plus tard 60 s plus tard. Pendant la démo, Sousse Nord est d'abord absent de la carte, puis il apparaît une fois l'ETL passé.
 
 ## Les 5 questions métier couvertes
 

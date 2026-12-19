@@ -2,8 +2,11 @@
 
 Fenêtre et définitions identiques au contrat des vues : (now() − 24 h, now()],
 chaque relevé pèse une fois, heure locale Africa/Tunis. Les moyennes par zone
-et par capteur viennent des vues v_zones_polluees et v_carte_pollution, pour
-que le rapport et le tableau de bord donnent les mêmes chiffres.
+et par capteur viennent des vues v_zones_polluees et v_carte_pollution, celles
+que lit le tableau de bord. Le rapport et le tableau de bord lisent la même base
+(smart_city_demo pour la démo) : ils donnent les mêmes moyennes pour un même
+instant, relevés chargés par l'ETL compris. Les deux fenêtres glissent avec
+now() : un rapport écrit à 7 h et un écran consulté plus tard peuvent différer.
 
 Le repère de 15 µg/m³ est la valeur guide journalière de l'OMS (2021) pour le
 PM2.5 ; une moyenne sur 24 h glissantes n'est qu'une approximation d'une

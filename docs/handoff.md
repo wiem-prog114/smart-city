@@ -4,7 +4,7 @@
 
 Q1–Q8 approuvées (commit `e0f8aa3`). Q9 reconstruite le 17 décembre 2026 sur **PostgreSQL 18.2** (`PostgreSQL 18.2 on x86_64-windows, compiled by msvc-19.44.35222, 64-bit`, serveur local `$HOME\pg_smartcity`, port 5433) à partir d’une base comptant **zéro table** dans `public`. Les cinq questions métier, les [six vues](contrat_vues.md) et les trois analyses de `sql/07_analyses.sql` sont exécutables.
 
-Wiem : modélisation, base de données, back-end. Amal : front-end et relecture du contrat des vues.
+Wiem :   - Wiem : poser le tag v1.0-base, puis rédiger le rapport.
 
 ## Prochaine étape
 
@@ -47,7 +47,7 @@ Médianes mesurées sur ce seul chargement : temps locaux, sur données en cache
 
 ## Q11 — ETL et rapport quotidien
 
-Code dans `etl/` ; mode d’emploi, planification et format CSV dans le [README](../README.md#etl-et-rapport-quotidien-q11). L’ETL écrit dans `mesure` : il doit viser une base **séparée** (`smart_city_etl`), jamais celle des contrôles de Q9.
+Code dans `etl/` ; mode d’emploi, planification et format CSV dans le [README](../README.md#etl-et-rapport-quotidien-q11). L’ETL écrit dans `mesure`, dans la base de démo `smart_city_demo` que lit aussi le tableau de bord (depuis le 19/12/2026, voir la note de séance). `sql/tests.sql` se lance sur une base neuve, avant tout chargement par l’ETL.
 
 ### Résultats des tests
 
@@ -73,6 +73,48 @@ Ces tests n’ont pas tourné sur le serveur `$HOME\pg_smartcity` (port 5433), f
 - **Rapport** : repère de 15 µg/m³ (valeur guide journalière OMS 2021) comparé à la moyenne sur 24 h glissantes ; c’est un repère, pas un constat de dépassement réglementaire.
 - **Interface** : fenêtre `(maintenant − 24 h, maintenant]`, mois civil de Tunis, pas de point sans mesure, ex æquo départagés par identifiant, trajets planifiés exclus du classement CO₂.
 
+## Notes de séance
+
+```text
+Date : 19/12/2026
+Auteur ou autrice : Wiem
+Terminé :
+  - Q10 livré : tableau de bord Streamlit en lecture seule sur les six vues et les trois analyses (frontend/).
+  - Rôle smartcity_lecture (sql/08_role_lecture.sql) :
+      - LOGIN sans super-droits, lecture seule par défaut ;
+      - SELECT sur les 6 vues et sur mesure, capteur, arrondissement, intervention, rien d'autre ;
+      - vérifié par sql/tests_role.sql ; le tableau de bord s'y connecte.
+  - Base de démo unique smart_city_demo pour l'ETL et le tableau de bord (etl/.env.example, frontend/.env.example) :
+      - les relevés chargés par l'ETL apparaissent sur la carte ;
+      - les tests d'intégration de l'ETL gardent leur base jetable smart_city_etl_test_*.
+  - lancer.ps1 : démo en une commande :
+      - base neuve, puis tests SQL et pytest ;
+      - deux sondes d'air installées à Sousse Nord ;
+      - CSV généré (etl/exemples/generer_releves_demo.py), puis ETL et rapport ;
+      - Streamlit.
+  - Vérifié sur un serveur jetable (PostgreSQL 18.2, port 5440, supprimé ensuite), trois lancements consécutifs :
+      - tests SQL OK ; pytest etl 27 passés, frontend 39 passés, 0 ignoré ;
+      - 192 relevés chargés, 0 rejeté ;
+      - Sousse Nord : 0 capteur sur la carte avant l'ETL, 2 après, confirmé dans une session Streamlit réelle.
+Blocages :
+  - Le parc de Q9 n'a aucune sonde d'air à Sousse Nord : l'ETL rejette un PM2.5 venant d'un compteur de trafic, d'énergie, etc.
+  - frontend/tests/test_app.py suppose Sousse Nord sans relevé : ces tests ne peuvent pas passer après l'ETL de démo.
+  - pg_isready est bloqué par Application Control : lancer.ps1 vérifie le serveur avec psql.
+Décisions et validations :
+  - lancer.ps1 installe les sondes ...0041 et ...0042 (actives, Sousse Nord) juste avant l'ETL.
+      - sql/ reste inchangé : tests.sql compte toujours 40 capteurs.
+  - Les tests (SQL et pytest) passent avant l'ETL, sur la base neuve.
+  - Les valeurs générées sont celles de demo.pm25 : relancer le générateur puis l'ETL n'écrit rien de nouveau.
+Points restant à décider :
+  - Intégrer les sondes de Sousse Nord au parc de Q9 (03_data.sql et tests.sql), ou les laisser au script de démo.
+  - lancer.ps1 n'a pas encore tourné sur le serveur $HOME\pg_smartcity (port 5433).
+Prochaine action et responsable :
+  - Wiem : lancer lancer.ps1 sur le port 5433, puis poser le tag v1.0-base.
+  - Ensuite, Amal est ajoutée au dépôt et travaille sur une branche design, sans modifier la base tant que le contrat des vues est respecté.
+  -  - Les sondes de Sousse Nord restent dans lancer.ps1 (scénario de démo) ; sql/ inchangé.
+  - lancer.ps1 validé sur le serveur $HOME\pg_smartcity (port 5433) le 19/12/2026.
+```
+
 ## Note de séance — modèle à recopier
 
 ```text
@@ -81,6 +123,6 @@ Auteur ou autrice :
 Terminé :
 Blocages :
 Décisions et validations :
-Points restant à décider :
+Points restant à décider : aucun
 Prochaine action et responsable :
 ```
