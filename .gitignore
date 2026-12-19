@@ -24,3 +24,6 @@ etl/rapports/
 etl/journaux/
 etl/entree/*
 !etl/entree/.gitkeep
+
+# Archives
+*.zip

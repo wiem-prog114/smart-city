@@ -76,8 +76,8 @@ schtasks /Create /TN "SmartCity\ETL-rapport" /SC DAILY /ST 07:00 /TR "\"%USERPRO
 
 - `docs/` : hypothèses, notation, contrat des vues et passation.
 - `sql/` : schéma, contraintes, données de démonstration, vues, requêtes, index, analyses et tests PostgreSQL.
-- `etl/` : chargement des relevés CSV, rapport qualité de l’air, planification et tests (Q11).
-- `frontend/` : réservé au futur tableau de bord.
+- `etl/` : ETL Python (Q11) qui charge les relevés CSV dans la base `smart_city_etl`, produit le rapport quotidien de qualité de l’air et sa planification ; voir [ETL et rapport quotidien](#etl-et-rapport-quotidien-q11).
+- `frontend/` : tableau de bord Streamlit (Q10), en lecture seule sur les six vues et les analyses de `sql/07_analyses.sql` ; voir [frontend/README.md](frontend/README.md).
 
 La base utilise des noms en minuscules sans accents. **Décision d’outillage :** le back-end livré est la base PostgreSQL (18) et ses six vues, qui forment l’interface du tableau de bord. Le front-end s’y connecte en lecture seule ; son framework relève d’Amal et ne modifie pas la base tant que le [contrat des vues](docs/contrat_vues.md) est respecté.
 
