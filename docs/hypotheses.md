@@ -19,6 +19,7 @@ L'enseignant ne pouvant pas être consulté, ces choix sont **arrêtés** pour l
 | Les durées sont en minutes, les montants en TND et le CO2 en kg. | Des unités communes facilitent les comparaisons et les affichages. |
 | Toute valeur de mesure est positive ou nulle ; le score d'engagement aussi. | Les cinq grandeurs du parc sont des quantités physiques non négatives ; un score nul signifie « aucun engagement ». Une valeur négative est une erreur de saisie ou de capteur. |
 | Un trajet dont le départ est postérieur à maintenant est planifié : il n'entre pas dans le classement CO2. Un trajet parti, même en cours, y entre. | Un déplacement qui n'a pas commencé n'a rien économisé ; le sujet demande les trajets à plus forte économie, donc des trajets réalisés. |
+| L'économie de CO₂ d'un trajet du jeu de données vaut sa distance × un gain par km face au véhicule diesel remplacé : navette 0,16, utilitaire 0,12, bus hybride 0,36 kg/km, à ±10 %. | Ordres de grandeur **choisis pour le scénario, sans source officielle**. Un bus hybride évite plus de CO₂ par km qu'une navette parce qu'il remplace un véhicule bien plus gros. Une grille officielle les remplacerait dans `03_data.sql`. |
 | Un capteur actif sans aucune mesure depuis 24 h est signalé comme « sans relevé récent ». | Même fenêtre que le tableau de bord ; elle couvre aussi les capteurs à émission horaire. |
 
 ## Décisions sur les points ambigus du sujet

@@ -109,13 +109,21 @@ BEGIN
         RAISE EXCEPTION 'Disponibilité identique entre zones';
     END IF;
     IF (SELECT count(*) FROM position) < 100 OR (SELECT count(*) FROM consultation) <> 8
-       OR (SELECT count(*) FROM participe_a) <> 60 OR (SELECT count(*) FROM citoyen) <> 30
+       OR (SELECT count(*) FROM participe_a) <> 129 OR (SELECT count(*) FROM citoyen) <> 30
        OR (SELECT count(*) FROM trajet WHERE date_depart <= now()) <> 60
        OR (SELECT count(*) FROM trajet WHERE date_depart > now()) <> 4
        OR EXISTS (SELECT FROM participe_a p JOIN consultation c USING (id_consultation)
                   WHERE p.instant_participation > now()
                      OR (p.instant_participation AT TIME ZONE 'Africa/Tunis')::date <> c.date_consultation) THEN
         RAISE EXCEPTION 'Volumes citoyens, consultations, trajets ou positions incorrects';
+    END IF;
+    -- Cohérence du scénario : durée et économie suivent la distance ; à temps égal,
+    -- un bus hybride et un utilitaire électrique n'évitent pas le même CO₂.
+    IF (SELECT corr(duree_min, economie_co2_kg) FROM trajet JOIN vehicule USING (plaque)
+        WHERE type='Bus municipal') < 0.8
+       OR (SELECT max(r)/min(r) FROM (SELECT sum(economie_co2_kg)/sum(duree_min) AS r
+           FROM trajet JOIN vehicule USING (plaque) GROUP BY type) x) < 1.5 THEN
+        RAISE EXCEPTION 'Trajets incohérents : économie sans lien avec la distance ou le véhicule';
     END IF;
     -- Analyse 2 de 07_analyses.sql : les 5 actifs de Nord, jamais relevés, et
     -- le compteur 25 de Jawhara, muet depuis 48 h.
@@ -129,7 +137,7 @@ BEGIN
         RAISE EXCEPTION 'Capteurs actifs sans relevé récent inattendus';
     END IF;
     RAISE NOTICE 'OK : parc de 40 capteurs, 12 séries PM2.5 variables et reproductibles, Nord sans relevé, six mois d''interventions';
-    RAISE NOTICE 'OK : 4 taux de disponibilité, 30 citoyens, 8 consultations, 60 participations, 60 + 4 trajets, % positions',
+    RAISE NOTICE 'OK : 4 taux de disponibilité, 30 citoyens, 8 consultations, 129 participations, 60 + 4 trajets, % positions',
         (SELECT count(*) FROM position);
 END;
 $$;
@@ -172,7 +180,7 @@ BEGIN
         RAISE EXCEPTION 'Classement des citoyens incorrect';
     END IF;
     -- Départ futur exclu, départ à l'instant retenu ; les 4 trajets planifiés
-    -- (économies annoncées les plus fortes) n'apparaissent pas.
+    -- (économies annoncées dignes du classement) n'apparaissent pas.
     IF (SELECT count(*) FROM v_trajets_co2) <> 10
        OR (SELECT id_trajet FROM v_trajets_co2 ORDER BY economie_co2_kg DESC, id_trajet LIMIT 1) <> 9002
        OR EXISTS (SELECT FROM v_trajets_co2 v JOIN trajet t USING (id_trajet) WHERE t.date_depart > now())

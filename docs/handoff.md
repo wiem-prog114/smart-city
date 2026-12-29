@@ -29,7 +29,7 @@ Base `smart_city_20261217_120602`, chargée puis contrôlée dans la foulée. Le
 - Disponibilité : Médina **9/10 (90 %)**, Jawhara **8/10 (80 %)**, Riadh **7/10 (70 %)**, Nord **5/10 (50 %)**.
 - Pollution des dernières 24 h au contrôle : Médina **33,46**, Jawhara **25,70**, Riadh **20,07 µg/m³**. Nord n’a aucun relevé. Profil horaire sur 7 jours : minimum **20,90 µg/m³** à 4 h, pointes **32,68** à 8 h et **30,86** à 18 h.
 - **34 interventions** sur 6 mois civils. Les 2 prédictives du mois courant représentent **400 TND estimés** pour 140 TND de coût (solde estimé +260 TND).
-- 30 citoyens (premier : Inès Saïdi, 96 ; Ala Rekik, 74, retenu au 10e rang devant Sarrah Gharbi, 74, par identifiant), 8 consultations, 60 participations, 4 véhicules, 120 positions. 64 trajets : 60 effectués, 4 planifiés exclus ; premier trajet : Médina → Riadh (6,5 kg de CO₂ économisés).
+- 30 citoyens (premier : Inès Saïdi, 96 ; Ala Rekik, 74, retenu au 10e rang devant Sarrah Gharbi, 74, par identifiant), 8 consultations, 129 participations, 4 véhicules, 120 positions. 64 trajets : 60 effectués, 4 planifiés exclus ; premier trajet : Médina → Riadh (2,28 kg de CO₂ économisés, trajet 6 ; données révisées le 29/12/2026).
 - Capteurs actifs sans relevé depuis 24 h : les 5 actifs de Nord (jamais relevés) et le compteur 25 de Jawhara (muet depuis 2 jours).
 - `tests.sql` : **18 écritures invalides rejetées pour la contrainte attendue**, dont mesure négative, mesure `NaN` et score négatif ; remplacement du dernier intervenant accepté dans la même transaction. Les contrôles des séries, des volumes, des quatre taux et des six vues passent ; un départ dans une seconde est exclu de `v_trajets_co2`, un départ à l’instant présent y figure. Les mutations des tests sont annulées.
 
@@ -39,11 +39,11 @@ Même chargement et mêmes requêtes `EXPLAIN (ANALYZE, BUFFERS)`, avant puis ap
 
 | Requête | Avant (ms) | Après (ms) | Lecture du résultat |
 |---|---:|---:|---|
-| Carte, moyenne par capteur | 1,705 | 1,267 | Le parcours des mesures passe de `Bitmap Heap Scan` sur `mesure_pkey` à `Index Only Scan` sur l’index partiel (`Heap Fetches: 0`) ; 1 152 mesures retenues ; tampons lus sur ce nœud : 78 avant, 12 après (passage archivé). |
+| Carte, moyenne par capteur | 1,705 | 1,267 | Le parcours des mesures passe de `Bitmap Heap Scan` sur `mesure_pkey` à `Index Only Scan` sur l’index partiel (`Heap Fetches: 0`) ; 1 152 mesures retenues ; tampons lus sur ce nœud : 78 avant, 10 après (80 et 12 pour la requête entière, passage archivé). |
 | Classement des zones | 1,532 | 1,080 | Même changement de plan sur les mêmes 1 152 mesures. |
 | Prédictif du mois | 0,058 | 0,068 | PostgreSQL conserve un `Seq Scan` sur les 34 interventions : le nouvel index n’est pas utilisé, l’écart de temps n’est pas attribuable à l’index. |
 
-Médianes mesurées sur ce seul chargement : temps locaux, sur données en cache et en dessous de 2 ms, avec des passages isolés plus lents de part et d’autre (jusqu’à 2,25 ms avant, 1,65 ms après). Ils ne prédisent pas les performances d’un parc plus grand.
+Médianes mesurées sur ce seul chargement : temps locaux, sur données en cache et en dessous de 2 ms, avec des passages isolés plus lents de part et d’autre (jusqu’à 2,25 ms avant, 1,65 ms après). Ils ne prédisent pas les performances d’un parc plus grand : voir la [mesure sur 5,26 millions de relevés](theorie/extension.md#performance-sur-526-millions-de-relevés).
 
 ## Q11 — ETL et rapport quotidien
 
