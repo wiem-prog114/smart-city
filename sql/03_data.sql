@@ -86,7 +86,8 @@ WHERE type<>'qualité de l’air' AND code_arrondissement<>'SNO'
   AND CASE WHEN uuid_capteur='00000000-0000-4000-8000-000000000025' THEN n>=48
            WHEN statut='actif' THEN true ELSE n>=24 END;
 INSERT INTO technicien VALUES
-    ('T01','Rim Amri','AIR-24-016'), ('T02','Sami Khelifi','IOT-25-034'), ('T03','Noura Mabrouk','MAINT-24-019');
+    ('T01','Rim Amri','AIR-24-016'), ('T02','Sami Khelifi','IOT-25-034'), ('T03','Noura Mabrouk','MAINT-24-019'),
+    ('T04','Hichem Bouzid','AIR-25-041'), ('T05','Leïla Ferjani','MAINT-25-007'), ('T06','Mourad Gabsi','IOT-24-022');
 -- GREATEST conserve les deux opérations dans le mois tunisien même le 1er.
 INSERT INTO intervention VALUES
     (1,'00000000-0000-4000-8000-000000000001','T03',greatest(date_trunc('month',now()),now()-interval '2 days'),
@@ -97,7 +98,8 @@ INSERT INTO intervention VALUES
      'corrective',40,95,0.3,NULL,'acceptée',now()-interval '4 hours'),
     (4,'00000000-0000-4000-8000-000000000004','T01',date_trunc('month',now())-interval '1 day',
      'prédictive',50,100,1.2,350,'refusée',date_trunc('month',now()));
-INSERT INTO effectue VALUES (1,'T01'),(1,'T02'),(2,'T01'),(3,'T02'),(4,'T03');
+-- Équipes disjointes : le 1er du mois, ces fiches peuvent se chevaucher.
+INSERT INTO effectue VALUES (1,'T01'),(1,'T02'),(2,'T06'),(3,'T04'),(4,'T03');
 
 -- Six opérations par mois civil antérieur, sur cinq mois, plus les fiches
 -- ci-dessus. Une estimation n'est présente que pour les prédictives.
@@ -109,12 +111,16 @@ WITH historique AS (
 )
 INSERT INTO intervention
 SELECT id, ('00000000-0000-4000-8000-'||lpad(site::text,12,'0'))::uuid,
-       'T03',debut,nature,20+5*j,35+10*j,0.2*j,
-       CASE WHEN nature='prédictive' THEN 80+12*j END,'acceptée',debut+interval '2 hours'
+       (ARRAY['T03','T04','T05'])[1+(id/10+id)%3],debut,nature,20+5*j,35+10*j,0.2*j,
+       CASE WHEN nature='prédictive' THEN 80+12*j END,
+       CASE WHEN id%11=0 THEN 'refusée' ELSE 'acceptée' END,debut+interval '2 hours'
 FROM historique;
 INSERT INTO effectue
-SELECT id_intervention, CASE WHEN id_intervention%2=0 THEN 'T01' ELSE 'T02' END
-FROM intervention WHERE id_intervention>=10;
+SELECT id_intervention, (ARRAY['T01','T02','T06'])[1+id_intervention%3]
+FROM intervention WHERE id_intervention>=10
+UNION ALL -- les opérations longues (45 min et plus) mobilisent un second intervenant
+SELECT id_intervention, (ARRAY['T02','T06','T01'])[1+id_intervention%3]
+FROM intervention WHERE id_intervention>=10 AND duree_min>=45;
 
 -- 30 profils fictifs. Les 12 premiers fixent le haut du classement (ex æquo
 -- à 74 au dixième rang) ; les suivants descendent jusqu'au score minimal 0.
@@ -148,7 +154,9 @@ UNION ALL
 SELECT i, 'navette autonome' FROM generate_series(13,30) AS g(i) WHERE i%3=0;
 
 -- Huit consultations passées. Participation le jour annoncé, entre 9 h et 19 h.
--- (i + 3c) mod 4 = 0 donne exactement 60 couples citoyen–consultation.
+-- Plus le score est élevé, plus la présence est probable, sans être certaine :
+-- le score reste une donnée fournie, il ne se déduit pas des participations.
+-- md5 remplace random() : mêmes couples à chaque chargement.
 INSERT INTO consultation VALUES
     (1,'Pistes cyclables à Sousse',current_date-170), (2,'Piétonnisation de la médina',current_date-150),
     (3,'Horaires des navettes autonomes',current_date-120), (4,'Tri sélectif dans les quartiers',current_date-95),
@@ -156,27 +164,46 @@ INSERT INTO consultation VALUES
     (7,'Qualité de l’air aux abords des écoles',current_date-20), (8,'Budget participatif 2027',current_date-5);
 INSERT INTO participe_a
 SELECT i, c, date_consultation + time '09:00' + ((37*i+11*c)%600)*interval '1 minute'
-FROM generate_series(1,30) AS g(i) CROSS JOIN consultation co(c, intitule, date_consultation)
-WHERE (i+3*c)%4 = 0;
+FROM citoyen ci(i) CROSS JOIN consultation co(c, intitule, date_consultation)
+WHERE ('x'||substr(md5('presence:'||i||':'||c),1,8))::bit(32)::bigint/4294967296.0
+      < 0.08 + 0.72*ci.score_engagement/100;
 
 INSERT INTO vehicule VALUES
     ('241 TU 3100','Navette autonome','électricité'), ('241 TU 3101','Utilitaire autonome','électricité'),
     ('242 TU 1520','Bus municipal','hybride'), ('243 TU 0877','Navette autonome','électricité');
--- 60 trajets effectués sur environ 7 jours et 4 trajets planifiés. Les
--- planifiés ont les plus fortes économies annoncées : v_trajets_co2 doit les ignorer.
-WITH lieux(l) AS (SELECT ARRAY['Gare de Sousse','Port de Sousse','Bab Bhar','Boujaafar','Jawhara',
-                               'Hôpital Sahloul','Riadh','Zone industrielle','Médina','Sahloul']),
-     courses AS (SELECT i, 10+(13*i)%30 AS minutes FROM generate_series(1,60) AS g(i))
+-- 60 trajets effectués sur environ 7 jours et 4 trajets planifiés. Distance :
+-- vol d'oiseau entre deux points approchés × 1,3 (détour par la route). Durée :
+-- 20 km/h, plus 3 min d'arrêt et 0 à 5 min d'aléa. Économie : distance × gain
+-- par km face au véhicule diesel remplacé (docs/hypotheses.md), à ±10 %.
+-- Les planifiés, vers l'aéroport, sont les plus longs : sans le filtre de
+-- v_trajets_co2, tous les quatre entreraient dans les dix premiers.
+WITH lieux(n,lieu,lat,lon) AS (VALUES
+    (0,'Gare de Sousse',35.8290,10.6365), (1,'Port de Sousse',35.8230,10.6430), (2,'Bab Bhar',35.8275,10.6395),
+    (3,'Boujaafar',35.8350,10.6385), (4,'Jawhara',35.8270,10.6070), (5,'Hôpital Sahloul',35.8370,10.5900),
+    (6,'Riadh',35.7958,10.5960), (7,'Zone industrielle',35.7900,10.6550), (8,'Médina',35.8251,10.6372),
+    (9,'Sahloul',35.8360,10.5950), (10,'Aéroport de Monastir',35.7580,10.7550)
+), gain(type,kg_km) AS (VALUES
+    ('Navette autonome',0.17), ('Utilitaire autonome',0.09), ('Bus municipal',0.32)
+), courses AS (
+    SELECT i, (ARRAY['241 TU 3100','241 TU 3101','242 TU 1520','243 TU 0877'])[1+i%4] AS plaque,
+           now()-i*interval '3 hours'-((11*i)%60)*interval '1 minute' AS depart,
+           (3*i)%10 AS de, (7*i+4+CASE WHEN (i+1)%5=0 THEN 1 ELSE 0 END)%10 AS vers
+    FROM generate_series(1,60) AS g(i)
+    UNION ALL
+    SELECT 60+k, (ARRAY['241 TU 3100','241 TU 3101','242 TU 1520','243 TU 0877'])[k],
+           now()+k*interval '6 hours', 6+k%4, 10
+    FROM generate_series(1,4) AS p(k)
+), etapes AS (
+    SELECT c.*, o.lieu AS origine, d.lieu AS destination, g.kg_km,
+           ('x'||substr(md5('trajet:'||i),1,8))::bit(32)::bigint/4294967296.0 AS alea,
+           1.3*111.2*sqrt(power(o.lat-d.lat,2)+power((o.lon-d.lon)*cos(radians(35.82)),2)) AS km
+    FROM courses c JOIN lieux o ON o.n=c.de JOIN lieux d ON d.n=c.vers
+    JOIN vehicule v USING (plaque) JOIN gain g USING (type)
+)
 INSERT INTO trajet
-SELECT i, (ARRAY['241 TU 3100','241 TU 3101','242 TU 1520','243 TU 0877'])[1+i%4],
-       now()-i*interval '3 hours'-((11*i)%60)*interval '1 minute',
-       l[1+(3*i)%10], l[1+(7*i+4+CASE WHEN (i+1)%5=0 THEN 1 ELSE 0 END)%10],
-       minutes, round(minutes*0.15+((17*i)%9)/10.0,2)
-FROM courses CROSS JOIN lieux
-UNION ALL
-SELECT 60+k, (ARRAY['241 TU 3100','241 TU 3101','242 TU 1520','243 TU 0877'])[k],
-       now()+k*interval '6 hours', 'Gare de Sousse', 'Zone industrielle', 45, 10.2-0.7*k
-FROM generate_series(1,4) AS p(k);
+SELECT i, plaque, depart, origine, destination,
+       round(km/20*60 + 3 + 5*alea)::int, round((km*kg_km*(0.9+0.2*alea))::numeric,2)
+FROM etapes;
 
 -- 30 positions par véhicule, une toutes les 2 minutes sur la dernière heure.
 WITH depart(plaque,lat,lon,dlat,dlon) AS (VALUES

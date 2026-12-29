@@ -1,0 +1,110 @@
+Plan avec BRIN
+                                             QUERY PLAN
+-----------------------------------------------------------------------------------------------------
+ HashAggregate (actual rows=4.00 loops=1)
+   Group Key: capteur.zone
+   Batches: 1  Memory Usage: 32kB
+   Buffers: shared hit=459
+   ->  Nested Loop (actual rows=14400.00 loops=1)
+         Buffers: shared hit=459
+         ->  Bitmap Heap Scan on mesure (actual rows=14400.00 loops=1)
+               Recheck Cond: ((instant > (now() - '24:00:00'::interval)) AND (instant <= now()))
+               Rows Removed by Index Recheck: 4290
+               Filter: (code_grandeur = 'PM2.5'::text)
+               Heap Blocks: lossy=156
+               Buffers: shared hit=159
+               ->  Bitmap Index Scan on b (actual rows=1560.00 loops=1)
+                     Index Cond: ((instant > (now() - '24:00:00'::interval)) AND (instant <= now()))
+                     Index Searches: 1
+                     Buffers: shared hit=3
+         ->  Memoize (actual rows=1.00 loops=14400)
+               Cache Key: mesure.uuid_capteur
+               Cache Mode: logical
+               Hits: 14250  Misses: 150  Evictions: 0  Overflows: 0  Memory Usage: 20kB
+               Buffers: shared hit=300
+               ->  Index Scan using capteur_pkey on capteur (actual rows=1.00 loops=150)
+                     Index Cond: (uuid_capteur = mesure.uuid_capteur)
+                     Index Searches: 150
+                     Buffers: shared hit=300
+ Planning:
+   Buffers: shared hit=12 read=4
+ Planning Time: 0.163 ms
+ Execution Time: 4.758 ms
+(29 rows)
+
+Plan avec la clé primaire
+                                                               QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate (actual rows=4.00 loops=1)
+   Group Key: capteur.zone
+   Batches: 1  Memory Usage: 32kB
+   Buffers: shared hit=903
+   ->  Hash Join (actual rows=14400.00 loops=1)
+         Hash Cond: (mesure.uuid_capteur = capteur.uuid_capteur)
+         Buffers: shared hit=903
+         ->  Bitmap Heap Scan on mesure (actual rows=14400.00 loops=1)
+               Recheck Cond: ((code_grandeur = 'PM2.5'::text) AND (instant > (now() - '24:00:00'::interval)) AND (instant <= now()))
+               Heap Blocks: exact=121
+               Buffers: shared hit=902
+               ->  Bitmap Index Scan on mesure_pkey (actual rows=14400.00 loops=1)
+                     Index Cond: ((code_grandeur = 'PM2.5'::text) AND (instant > (now() - '24:00:00'::interval)) AND (instant <= now()))
+                     Index Searches: 151
+                     Buffers: shared hit=781
+         ->  Hash (actual rows=150.00 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 16kB
+               Buffers: shared hit=1
+               ->  Seq Scan on capteur (actual rows=150.00 loops=1)
+                     Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=17
+ Planning Time: 0.129 ms
+ Execution Time: 4.330 ms
+(24 rows)
+
+Plan avec index partiel couvrant
+                                          QUERY PLAN
+-----------------------------------------------------------------------------------------------
+ HashAggregate (actual rows=4.00 loops=1)
+   Group Key: capteur.zone
+   Batches: 1  Memory Usage: 32kB
+   Buffers: shared hit=92
+   ->  Hash Join (actual rows=14400.00 loops=1)
+         Hash Cond: (mesure.uuid_capteur = capteur.uuid_capteur)
+         Buffers: shared hit=92
+         ->  Index Only Scan using c on mesure (actual rows=14400.00 loops=1)
+               Index Cond: ((instant > (now() - '24:00:00'::interval)) AND (instant <= now()))
+               Heap Fetches: 0
+               Index Searches: 1
+               Buffers: shared hit=91
+         ->  Hash (actual rows=150.00 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 16kB
+               Buffers: shared hit=1
+               ->  Seq Scan on capteur (actual rows=150.00 loops=1)
+                     Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=17
+ Planning Time: 0.120 ms
+ Execution Time: 2.869 ms
+(21 rows)
+
+Écart entre brut et agrégat (0 attendu)
+ ecarts
+--------
+      0
+(1 row)
+
+ lignes
+---------
+ 5256450
+(1 row)
+
+        question         |                  acces                  | mediane_ms | taille
+-------------------------+-----------------------------------------+------------+--------
+ 24 h par zone           | lecture complète, aucun index           |      292.0 | 342 MB
+ 24 h par zone           | index BRIN sur instant                  |        3.8 | 32 kB
+ 24 h par zone           | clé primaire (capteur en tête)          |        3.4 | 249 MB
+ 24 h par zone           | index partiel couvrant (06_indexes.sql) |        2.1 | 249 MB
+ moyenne par mois, un an | relevés bruts                           |     1299.9 |
+ moyenne par mois, un an | agrégat horaire matérialisé             |      321.5 | 86 MB
+(6 rows)
+

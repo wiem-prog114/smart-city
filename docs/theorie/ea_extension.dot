@@ -1,0 +1,26 @@
+// Export : neato -Tsvg ea_extension.dot -o ea_extension.svg
+graph Extension {
+  graph [layout=neato, charset="UTF-8", splines=line, overlap=true, pad=0.34,
+         bgcolor="white", outputorder=edgesfirst, labelloc=t,
+         label="Neo-Sousse 2030 — Extension du diagramme E/A\nEn vert : les deux ajouts. Le reste du diagramme est inchangé.",
+         fontname="Arial", fontsize=18, fontcolor="#193947"];
+  node [shape=box, pin=true, style=filled, fillcolor="#ecf6f7", color="#376370",
+        fontcolor="#163743", fontname="Arial Bold", fontsize=15, margin="0.17,0.09"];
+  edge [color="#476676", labelfontname="Arial", labelfontsize=13,
+        labelfontcolor="#163743", labeldistance=2.4, labelangle=38];
+  capteur  [pos="0,0!", label="Capteur"];
+  grandeur [pos="0,-2.6!", label="Grandeur"];
+  periode  [pos="6.6,0!", label="Période de statut\n(TE faible)", fillcolor="#e3f4e1", color="#3c7a3a"];
+  passe [pos="3.2,0!", label="Passe par", shape=ellipse, fillcolor="#e3f4e1", color="#3c7a3a", fontname="Arial", fontsize=14];
+  capteur -- passe [taillabel="1:n"]; passe -- periode [headlabel="1:1"];
+  node [shape=plaintext, style="", fontname="Arial", fontsize=14, margin="0.04,0.03"];
+  edge [color="#75898f"];
+  uuid [pos="-1.3,1.2!", label=<<U>uuid_capteur</U>>]; statut [pos="1.1,1.2!", label="statut actuel"];
+  capteur -- {uuid statut};
+  code [pos="-1.7,-3.6!", label=<<U>code_grandeur</U>>]; unite [pos="0.2,-3.8!", label="libellé, unité"];
+  compat [pos="3.4,-2.6!", label="types de capteur compatibles 1:n", fontcolor="#2c6a2a"];
+  grandeur -- {code unite compat};
+  per [pos="5.6,1.3!", label="période [début, fin[", fontcolor="#2c6a2a"]; st [pos="7.7,1.3!", label="statut", fontcolor="#2c6a2a"];
+  periode -- {per st};
+  ident [pos="6.4,-1.1!", label=<Identifiant de Période de statut<BR/><U>Capteur.uuid_capteur + période</U>>, fontcolor="#52656f", fontsize=13];
+}

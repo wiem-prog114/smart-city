@@ -11,12 +11,13 @@
    4. sauf -SansTests : sql/tests.sql, sql/tests_role.sql, puis pytest de etl/
       et de frontend/. Ces tests passent AVANT l'ETL : ils supposent le parc de
       Q9 intact (40 capteurs, Sousse Nord sans relevé) ;
+   4 bis. ajoute l'extension (sql/09, sql/10) et la teste ;
    5. installe deux sondes d'air à Sousse Nord (le parc de Q9 n'en a aucune,
       et l'ETL refuse un PM2.5 venant d'un autre type de capteur) ;
    6. génère etl/entree/releves_nord_demo.csv (PM2.5 des dernières 24 h), lance
       l'ETL (charger puis rapport) et affiche les relevés chargés et rejetés,
       Sousse Nord sur la carte avant et après, et le chemin du rapport HTML ;
-   7. sauf -SansApp : streamlit sur http://localhost:8501, connecté en
+   7. sauf -SansApp : tableau de bord sur http://localhost:8501, connecté en
       smartcity_lecture (Ctrl+C pour arrêter).
 
   Rejouable : chaque lancement repart d'une base neuve.
@@ -64,13 +65,14 @@ function Invoke-Natif([string]$Message, [string]$Programme, [string[]]$Arguments
 
 function Invoke-Psql([string]$Utilisateur, [string]$NomBase, [string[]]$Arguments, [string]$Message) {
     Set-Connexion $Utilisateur $NomBase
-    Invoke-Natif $Message $Psql (@('-X', '-w', '-q', '-v', 'ON_ERROR_STOP=1') + $Arguments)
+    # pager=off : dans un terminal, psql ouvrirait « more » et attendrait une touche.
+    Invoke-Natif $Message $Psql (@('-X', '-P', 'pager=off', '-w', '-q', '-v', 'ON_ERROR_STOP=1') + $Arguments)
 }
 
 function Get-Valeur([string]$Utilisateur, [string]$NomBase, [string]$Requete) {
     Set-Connexion $Utilisateur $NomBase
     $ErrorActionPreference = 'Continue'
-    $sortie = & $Psql -X -w -q -At -v ON_ERROR_STOP=1 -c $Requete
+    $sortie = & $Psql -X -P pager=off -w -q -At -v ON_ERROR_STOP=1 -c $Requete
     if ($LASTEXITCODE -ne 0) { throw "Requête refusée : $Requete" }
     return "$sortie".Trim()
 }
@@ -133,11 +135,18 @@ try {
         try { Invoke-Natif "pytest frontend/ en échec" $Python @('-m', 'pytest', '-q') } finally { Pop-Location }
     }
 
+    Write-Etape "4 bis. Extension : règles avancées et analyses (après les tests, qui supposent la base sans elle)"
+    Invoke-Psql $Admin $Base @('-f', 'sql/09_regles_avancees.sql', '-f', 'sql/10_analyses_avancees.sql') "Chargement de l'extension interrompu"
+    if (-not $SansTests) {
+        Invoke-Psql $Admin $Base @('-f', 'sql/tests_extension.sql') "sql/tests_extension.sql en échec"
+    }
+
     Write-Etape "5. Installation de deux sondes d'air à Sousse Nord"
+    # Installées deux jours plus tôt : leurs relevés couvrent les dernières 24 h.
     # Type et propriétaire recopiés d'une sonde d'air existante (site 1 de Médina).
     $sondes = @"
 INSERT INTO capteur
-SELECT s.uuid_capteur::uuid, modele.type, s.latitude, s.longitude, 'actif', current_date,
+SELECT s.uuid_capteur::uuid, modele.type, s.latitude, s.longitude, 'actif', current_date - 2,
        modele.id_proprietaire, 'SNO'
 FROM (VALUES ('00000000-0000-4000-8000-000000000041', 35.8590, 10.6045),
              ('00000000-0000-4000-8000-000000000042', 35.8562, 10.6025)) AS s(uuid_capteur, latitude, longitude)
@@ -196,7 +205,14 @@ ON CONFLICT (uuid_capteur) DO NOTHING
         # Fermer l'application (Ctrl+C) est la fin normale : son code de sortie
         # n'est pas une erreur de la démo, qui est déjà construite.
         $ErrorActionPreference = 'Continue'
-        & $Python -m streamlit run (Join-Path $Racine 'frontend\app.py') --server.address localhost
+        # Valable avant et après le passage de frontend/ de Streamlit à React (branche design).
+        $App = Join-Path $Racine 'frontend\app.py'
+        if (Select-String -Path $App -Pattern '^\s*import streamlit' -Quiet) {
+            # Par précaution : Streamlit peut demander une adresse e-mail au premier lancement.
+            & $Python -m streamlit run $App --server.address localhost --server.showEmailPrompt false
+        } else {
+            & $Python $App
+        }
         $ErrorActionPreference = 'Stop'
         Write-Host "Tableau de bord arrêté."
     }

@@ -60,12 +60,14 @@ class Bilan:
 
 
 def lire_referentiel(cur) -> Referentiel:
-    cur.execute("SELECT uuid_capteur::text, type FROM capteur")
-    capteurs = dict(cur.fetchall())
+    cur.execute("SELECT uuid_capteur::text, type, date_installation FROM capteur")
+    lignes = cur.fetchall()
+    capteurs = {u: t for u, t, _ in lignes}
+    installations = {u: d for u, _, d in lignes}
     cur.execute("SELECT code_grandeur FROM grandeur")
     grandeurs = frozenset(r[0] for r in cur.fetchall())
     cur.execute("SELECT now()")
-    return Referentiel(capteurs, grandeurs, cur.fetchone()[0])
+    return Referentiel(capteurs, grandeurs, cur.fetchone()[0], installations)
 
 
 def _brut(releve: Releve) -> dict:

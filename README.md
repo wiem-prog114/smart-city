@@ -61,8 +61,8 @@ psql -X -d postgres -c "SELECT version();"
 Depuis la racine du projet, avec `psql` sur le PATH, un serveur accessible et un rôle autorisé à créer une base. Les commandes utilisent les paramètres de connexion habituels de PostgreSQL (`PGHOST`, `PGPORT`, `PGUSER`). Choisir un **nouveau nom de base** à chaque reconstruction. Sous PowerShell, si nécessaire : `$env:PGCLIENTENCODING = 'UTF8'`.
 
 ```sh
-psql -X -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE smart_city_q9 TEMPLATE template0 ENCODING 'UTF8'"
-psql -X -v ON_ERROR_STOP=1 -d smart_city_q9 -f sql/01_schema.sql -f sql/02_constraints.sql -f sql/03_data.sql -f sql/04_views.sql -c "VACUUM (ANALYZE)" -f sql/explain.sql -f sql/06_indexes.sql -f sql/explain.sql -f sql/05_queries.sql -f sql/07_analyses.sql -f sql/tests.sql
+psql -X -P pager=off -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE smart_city_q9 TEMPLATE template0 ENCODING 'UTF8'"
+psql -X -P pager=off -v ON_ERROR_STOP=1 -d smart_city_q9 -f sql/01_schema.sql -f sql/02_constraints.sql -f sql/03_data.sql -f sql/04_views.sql -c "VACUUM (ANALYZE)" -f sql/explain.sql -f sql/06_indexes.sql -f sql/explain.sql -f sql/05_queries.sql -f sql/07_analyses.sql -f sql/tests.sql
 ```
 
 Les dates sont relatives au chargement : exécuter les tests dans la foulée. Les valeurs PM2.5 dépendent seulement du capteur et de l’instant (générateur déterministe `demo.pm25`, sans `random()`) : un même relevé a toujours la même valeur. Le comparatif des plans et les [résultats mesurés](docs/handoff.md) portent sur 40 capteurs dans quatre zones fictives ; Sousse Nord permet de vérifier le cas d’un arrondissement équipé mais sans relevé. `sql/07_analyses.sql` ajoute le profil horaire de pollution, les capteurs actifs sans relevé récent et le coût contre l’économie estimée par mois.
@@ -115,6 +115,7 @@ schtasks /Create /TN "SmartCity\ETL-rapport" /SC DAILY /ST 07:00 /TR "\"%USERPRO
 - `sql/` : schéma, contraintes, données de démonstration, vues, requêtes, index, analyses et tests PostgreSQL.
 - `etl/` : ETL Python (Q11) qui charge les relevés CSV dans la base de démo `smart_city_demo`, produit le rapport quotidien de qualité de l’air et sa planification, avec un générateur de relevés de démo ; voir [ETL et rapport quotidien](#etl-et-rapport-quotidien-q11).
 - `frontend/` : tableau de bord Streamlit (Q10), en lecture seule (rôle `smartcity_lecture`) sur les six vues et les analyses de `sql/07_analyses.sql` ; voir [frontend/README.md](frontend/README.md).
+- [Extension du modèle](docs/theorie/extension.md) : `sql/09_regles_avancees.sql` (règles et historique des statuts), `sql/10_analyses_avancees.sql` (schéma `pilotage`), `sql/tests_extension.sql`, `sql/bench_volume.sql` et `docs/theorie/verifier_normalisation.py`. Elle s’installe après `tests.sql` et `tests_role.sql`, qui supposent la base sans extension.
 - `lancer.ps1` : la démo complète en une commande ; voir [Démarrage rapide](#démarrage-rapide).
 
 La base utilise des noms en minuscules sans accents. **Décision d’outillage :** le back-end livré est la base PostgreSQL (18) et ses six vues, qui forment l’interface du tableau de bord. Le front-end s’y connecte en lecture seule ; son framework relève d’Amal et ne modifie pas la base tant que le [contrat des vues](docs/contrat_vues.md) est respecté.

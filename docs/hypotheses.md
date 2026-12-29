@@ -19,6 +19,7 @@ L'enseignant ne pouvant pas être consulté, ces choix sont **arrêtés** pour l
 | Les durées sont en minutes, les montants en TND et le CO2 en kg. | Des unités communes facilitent les comparaisons et les affichages. |
 | Toute valeur de mesure est positive ou nulle ; le score d'engagement aussi. | Les cinq grandeurs du parc sont des quantités physiques non négatives ; un score nul signifie « aucun engagement ». Une valeur négative est une erreur de saisie ou de capteur. |
 | Un trajet dont le départ est postérieur à maintenant est planifié : il n'entre pas dans le classement CO2. Un trajet parti, même en cours, y entre. | Un déplacement qui n'a pas commencé n'a rien économisé ; le sujet demande les trajets à plus forte économie, donc des trajets réalisés. |
+| L'économie de CO₂ d'un trajet du jeu de données vaut sa distance × un gain par km face au véhicule diesel remplacé : navette 0,17, utilitaire 0,09, bus hybride 0,32 kg/km, à ±10 %. | Calcul et sources [ci-dessous](#gain-de-co₂-par-kilomètre). Un bus hybride évite plus de CO₂ par km qu'une navette parce qu'il remplace un véhicule bien plus gros. |
 | Un capteur actif sans aucune mesure depuis 24 h est signalé comme « sans relevé récent ». | Même fenêtre que le tableau de bord ; elle couvre aussi les capteurs à émission horaire. |
 
 ## Décisions sur les points ambigus du sujet
@@ -27,3 +28,20 @@ L'enseignant ne pouvant pas être consulté, ces choix sont **arrêtés** pour l
 - **Validateur : `1:1` côté intervention, `0:n` côté technicien.** « Exactement un validateur » porte sur chaque intervention ; rien n'interdit à un même technicien de valider plusieurs opérations, et l'imposer rendrait le parc ingérable avec peu de techniciens. Le validateur reste distinct de tous les intervenants (contrôle par déclencheur).
 - **Date d'installation sur le capteur.** Un propriétaire qui possède deux capteurs peut les avoir installés à des dates différentes ; la placer sur le propriétaire créerait une DF fausse. Le sujet la cite près du propriétaire, mais elle ne peut décrire que le capteur.
 - **PM2.5 sur 24 h.** C'est le polluant de référence le plus courant pour la qualité de l'air urbaine, et les capteurs d'air du parc le mesurent tous ; 24 h correspond à la durée de référence de ses valeurs guides journalières.
+
+## Gain de CO₂ par kilomètre
+
+Gain = émissions du véhicule diesel remplacé − émissions du véhicule municipal, à l'usage. Sources consultées le 29/12/2026.
+
+| Véhicule | Diesel remplacé | Véhicule municipal | Gain retenu |
+|---|---|---|---:|
+| Navette autonome | grand fourgon (classe III) : 0,279 kg/km [1] | 0,2266 kWh/km [2] × 0,467 kg/kWh [3] = 0,106 | 0,17 kg/km |
+| Utilitaire autonome | fourgon moyen (classe II) : 0,193 kg/km [1] | idem : 0,106 | 0,09 kg/km |
+| Bus municipal hybride | bus de 12 m Euro VI : 0,973 à 1,203, milieu 1,088 kg/km [4] | hybride complet : 0,766 kg/km [4] | 0,32 kg/km |
+
+1. Facteurs britanniques DESNZ/DEFRA 2025, [repris ici](https://greencalculus.com/data/business-travel-freight-logistics-emission-factors/) (source secondaire).
+2. Fourgon électrique moyen, [Energy Saving Trust](https://fleetdecarbonisationtoolkit.energysavingtrust.org.uk/t/decarbonisation-strategy/emissions-calculated/car-van-ghg-kwh-calculations-2/).
+3. Électricité tunisienne, 2024, [Low-Carbon Power](https://lowcarbonpower.org/fr/region/Tunisie).
+4. [Étude comparative des motorisations de bus](https://medias.amf.asso.fr/upload/files/Motorisation_bus.pdf), émissions en sortie de véhicule.
+
+**Limites.** Les facteurs des véhicules sont européens : ni le trafic, ni la climatisation, ni l'âge du parc de Sousse n'y figurent. La valeur du réseau tunisien inclut le cycle de vie, celles du diesel non, ce qui sous-estime plutôt le gain électrique. Une [autre étude](https://www.connaissancedesenergies.org/sites/default/files/pdf-pt-vue/panorama_autobus_urbain_2018.pdf) ne donne que 10 à 20 % d'économie à un bus hybride, contre environ 30 % ici.
