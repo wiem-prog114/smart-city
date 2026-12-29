@@ -4,11 +4,13 @@
 
 Q1–Q8 approuvées (commit `e0f8aa3`). Q9 reconstruite le 17 décembre 2026 sur **PostgreSQL 18.2** (`PostgreSQL 18.2 on x86_64-windows, compiled by msvc-19.44.35222, 64-bit`, serveur local `$HOME\pg_smartcity`, port 5433) à partir d’une base comptant **zéro table** dans `public`. Les cinq questions métier, les [six vues](contrat_vues.md) et les trois analyses de `sql/07_analyses.sql` sont exécutables.
 
-Wiem : modélisation, base de données, back-end. Amal : front-end et relecture du contrat des vues.
+Le tableau de bord React (Q10), le mode direct et l’[extension du modèle](theorie/extension.md) (2 relations de plus, soit 17) sont fusionnés dans `main` depuis le 29 décembre 2026. Les sections suivantes gardent les mesures à leur date ; l’état des tests après la fusion est dans la dernière note de séance.
 
-## Prochaine étape
+Wiem : modélisation, base de données, back-end. Amal : front-end, extension et relecture du contrat des vues.
 
-Amal peut brancher le tableau de bord sur les vues : une zone sans mesure récente ne figure pas sur la carte de pollution ; les trajets planifiés n’apparaissent pas dans le classement CO₂. Elle reste dans la disponibilité ; si elle n’a aucun capteur, le taux vaut `NULL`, pas 0 %.
+## Règles d’affichage à conserver
+
+Une zone sans mesure récente ne figure pas sur la carte de pollution, mais elle reste dans la disponibilité ; si elle n’a aucun capteur, le taux vaut `NULL`, pas 0 %. Les trajets planifiés n’apparaissent pas dans le classement CO₂.
 
 ## Rejouer le chargement et les contrôles
 
@@ -66,7 +68,7 @@ Ces tests n’ont pas tourné sur le serveur `$HOME\pg_smartcity` (port 5433), f
 - **Hypothèses du sujet** : économie *estimée* affichée comme telle, date d’installation sur le capteur, PM2.5 sur 24 h. Justifications dans [hypotheses.md](hypotheses.md).
 - **Validateur** : exactement un par intervention (`1:1`), un technicien pouvant valider plusieurs interventions (`0:n`), toujours distinct des intervenants.
 - **Arrondissement** : rattachement administratif déclaré à l’installation, pas un calcul depuis des coordonnées GPS approximatives ; les zones sont fictives. Aucune DF `(latitude, longitude) → code_arrondissement`.
-- **Outils** : la base PostgreSQL et ses six vues constituent le back-end livré ; le tableau de bord s’y connecte en lecture seule, son framework est au choix d’Amal.
+- **Outils** : la base PostgreSQL et ses six vues constituent le back-end livré ; le tableau de bord s’y connecte en lecture seule. Amal a remplacé la première version Streamlit par React et FastAPI (29/12/2026).
 - **ETL — instants** : un instant sans fuseau est rejeté plutôt qu’interprété (UTC ou Tunis serait une supposition) ; un instant postérieur au `now()` du serveur est rejeté, comme les vues l’ignoreraient.
 - **ETL — doublons** : même clé et même valeur, la ligne est ignorée (envoi répété) ; même clé et valeur différente, dans le fichier ou par rapport à la base, la ligne est rejetée, sans écrasement, car on ne sait pas quelle valeur est juste.
 - **ETL — grandeur et type** : une grandeur doit correspondre au type du capteur (PM2.5 pour la qualité de l’air, DEBIT pour le trafic, PUISS pour l’énergie, REMPL pour les déchets, ECL pour l’éclairage).
@@ -112,6 +114,31 @@ Points restant à décider :
 Prochaine action et responsable :
   - Wiem : tag v1.0-base posé ; rédaction du rapport.
   - Amal : ajoutée au dépôt, design du tableau de bord sur la branche design (voir docs/passation_front.md).
+```
+
+```text
+Date : 29/12/2026
+Auteur ou autrice : Amal
+Terminé :
+  - Tableau de bord React et page « Base de données » (frontend/), à la place de Streamlit.
+  - Mode direct : capteurs et véhicules simulés dans une base à part (simulateur/, direct.ps1).
+  - Extension du modèle : sql/09, sql/10, tests_extension.sql, preuve des formes normales par le calcul.
+  - Les deux pull requests sont fusionnées dans main.
+  - Tests relancés sur main sous Linux (PostgreSQL 18.7) :
+      - tests.sql, tests_role.sql et tests_extension.sql OK ;
+      - pytest : etl 29, frontend 49 (dont 1 qui demande l'extension), simulateur 10 ;
+      - interface (npm test) : 41 ;
+      - verifier_normalisation.py : tout concorde, 17 relations.
+Blocages :
+  - Aucun.
+Décisions et validations :
+  - tests.sql et tests_role.sql passent avant l'extension : ils supposent la base sans elle.
+  - Le gain de CO₂ par km vient de facteurs publiés, européens (docs/hypotheses.md).
+Points restant à décider :
+  - arrondissement.nom doit-il être UNIQUE ?
+Prochaine action et responsable :
+  - Wiem et Amal : installer les tâches planifiées sur un poste Windows et vérifier le rapport de 07:00.
+  - Wiem : rédaction du rapport.
 ```
 
 ## Note de séance — modèle à recopier

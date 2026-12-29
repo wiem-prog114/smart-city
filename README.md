@@ -13,9 +13,10 @@ powershell -ExecutionPolicy Bypass -File .\lancer.ps1      # options : -Port 543
 Le script effectue, dans l’ordre :
 1. il reconstruit la base de démo `smart_city_demo` : `sql/01` à `04`, `VACUUM (ANALYZE)`, `06`, puis `08` pour le rôle en lecture seule ;
 2. il lance `sql/tests.sql`, `sql/tests_role.sql` et les tests `pytest` de `etl/` et de `frontend/` ;
-3. il installe deux sondes d’air à Sousse Nord, génère des relevés PM2.5 récents pour elles et les charge par l’ETL ;
-4. il écrit le rapport HTML ;
-5. il ouvre le tableau de bord sur <http://localhost:8501>.
+3. il ajoute l’[extension](docs/theorie/extension.md) (`sql/09` et `10`) et lance `sql/tests_extension.sql` ;
+4. il installe deux sondes d’air à Sousse Nord, génère des relevés PM2.5 récents pour elles et les charge par l’ETL ;
+5. il écrit le rapport HTML ;
+6. il ouvre le tableau de bord sur <http://localhost:8501>.
 
 Le bilan affiché indique les relevés chargés et rejetés, Sousse Nord sur la carte avant puis après l’ETL, et le chemin du rapport. Le script s’arrête à la première erreur. Il est rejouable : chaque lancement supprime et recrée `smart_city_demo`.
 
@@ -36,7 +37,7 @@ Pourquoi ces étapes :
 
 ## État
 
-Q1–Q8 approuvées : [modèle conceptuel et cardinalités](docs/theorie/q1_q2.md), [diagramme E/A](docs/theorie/ea.svg) et [schéma relationnel](docs/theorie/q3_q8.md). Q9 fournit la base PostgreSQL, ses tests et les six vues destinées au tableau de bord. Q10 livre le tableau de bord Streamlit, en lecture seule sur ces vues et sur les analyses de `sql/07_analyses.sql`, via le rôle `smartcity_lecture` (`sql/08_role_lecture.sql`). Q11 ajoute l’ETL Python de relevés CSV et le rapport quotidien de qualité de l’air. L’ETL et le tableau de bord partagent la base de démo `smart_city_demo`, construite par `lancer.ps1`.
+Q1–Q8 approuvées : [modèle conceptuel et cardinalités](docs/theorie/q1_q2.md), [diagramme E/A](docs/theorie/ea.svg) et [schéma relationnel](docs/theorie/q3_q8.md). Q9 fournit la base PostgreSQL, ses tests et les six vues destinées au tableau de bord. Q10 livre le tableau de bord React, servi par FastAPI, en lecture seule sur ces vues et sur les analyses de `sql/07_analyses.sql`, via le rôle `smartcity_lecture` (`sql/08_role_lecture.sql`). Q11 ajoute l’ETL Python de relevés CSV et le rapport quotidien de qualité de l’air. L’ETL et le tableau de bord partagent la base de démo `smart_city_demo`, construite par `lancer.ps1`. Le modèle de base compte 15 relations ; une [extension](docs/theorie/extension.md) facultative en ajoute 2, avec des règles plus strictes et neuf analyses.
 
 ## Exécuter Q9
 
@@ -114,10 +115,11 @@ schtasks /Create /TN "SmartCity\ETL-rapport" /SC DAILY /ST 07:00 /TR "\"%USERPRO
 - `docs/` : hypothèses, notation, contrat des vues et passation.
 - `sql/` : schéma, contraintes, données de démonstration, vues, requêtes, index, analyses et tests PostgreSQL.
 - `etl/` : ETL Python (Q11) qui charge les relevés CSV dans la base de démo `smart_city_demo`, produit le rapport quotidien de qualité de l’air et sa planification, avec un générateur de relevés de démo ; voir [ETL et rapport quotidien](#etl-et-rapport-quotidien-q11).
-- `frontend/` : tableau de bord Streamlit (Q10), en lecture seule (rôle `smartcity_lecture`) sur les six vues et les analyses de `sql/07_analyses.sql` ; voir [frontend/README.md](frontend/README.md).
+- `frontend/` : tableau de bord React et son serveur FastAPI (Q10), en lecture seule (rôle `smartcity_lecture`) sur les six vues, les analyses de `sql/07_analyses.sql` et, si elle est chargée, l’extension ; voir [frontend/README.md](frontend/README.md).
 - [Extension du modèle](docs/theorie/extension.md) : `sql/09_regles_avancees.sql` (règles et historique des statuts), `sql/10_analyses_avancees.sql` (schéma `pilotage`), `sql/tests_extension.sql`, `sql/bench_volume.sql` et `docs/theorie/verifier_normalisation.py`. Elle s’installe après `tests.sql` et `tests_role.sql`, qui supposent la base sans extension.
+- `simulateur/` et `direct.ps1` : le mode direct, avec des données simulées en temps réel dans une base à part ; voir [simulateur/README.md](simulateur/README.md).
 - `lancer.ps1` : la démo complète en une commande ; voir [Démarrage rapide](#démarrage-rapide).
 
-La base utilise des noms en minuscules sans accents. **Décision d’outillage :** le back-end livré est la base PostgreSQL (18) et ses six vues, qui forment l’interface du tableau de bord. Le front-end s’y connecte en lecture seule ; son framework relève d’Amal et ne modifie pas la base tant que le [contrat des vues](docs/contrat_vues.md) est respecté.
+La base utilise des noms en minuscules sans accents. **Décision d’outillage :** le back-end livré est la base PostgreSQL (18) et ses six vues, qui forment l’interface du tableau de bord. Le front-end (React et FastAPI) s’y connecte en lecture seule et ne dépend que du [contrat des vues](docs/contrat_vues.md) ; les blocs de l’extension disparaissent si elle n’est pas chargée.
 
 Commencer par [la passation](docs/handoff.md), puis lire les [hypothèses](docs/hypotheses.md), la [notation](docs/notation.md) et le [contrat des vues](docs/contrat_vues.md).

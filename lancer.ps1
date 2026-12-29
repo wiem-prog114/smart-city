@@ -205,14 +205,7 @@ ON CONFLICT (uuid_capteur) DO NOTHING
         # Fermer l'application (Ctrl+C) est la fin normale : son code de sortie
         # n'est pas une erreur de la démo, qui est déjà construite.
         $ErrorActionPreference = 'Continue'
-        # Valable avant et après le passage de frontend/ de Streamlit à React (branche design).
-        $App = Join-Path $Racine 'frontend\app.py'
-        if (Select-String -Path $App -Pattern '^\s*import streamlit' -Quiet) {
-            # Par précaution : Streamlit peut demander une adresse e-mail au premier lancement.
-            & $Python -m streamlit run $App --server.address localhost --server.showEmailPrompt false
-        } else {
-            & $Python $App
-        }
+        & $Python (Join-Path $Racine 'frontend\app.py')
         $ErrorActionPreference = 'Stop'
         Write-Host "Tableau de bord arrêté."
     }

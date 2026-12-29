@@ -72,11 +72,7 @@ Les données de démonstration de `sql/03_data.sql` sont **datées au moment du 
 - tableau ou analyse sans ligne : un message explicite à la place du tableau ;
 - `v_predictif_mois` à (0, 0) : ce n'est pas un état vide, les indicateurs affichent 0 et 0 TND.
 
-Pour retrouver des données fraîches, relancez [`lancer.ps1`](../README.md#démarrage-rapide) depuis la racine du dépôt. Le script reconstruit `smart_city_demo`, la contrôle, charge par l'ETL des relevés PM2.5 récents de Sousse Nord, puis ouvre l'application en `smartcity_lecture`. Si sa dernière étape lance encore `streamlit`, utilisez `-SansApp`, puis `python frontend/app.py` :
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\lancer.ps1 -SansApp
-```
+Pour retrouver des données fraîches, relancez [`lancer.ps1`](../README.md#démarrage-rapide) depuis la racine du dépôt. Le script reconstruit `smart_city_demo`, la contrôle, charge par l'ETL des relevés PM2.5 récents de Sousse Nord, puis ouvre l'application en `smartcity_lecture`. Avec `-SansApp`, il s'arrête avant d'ouvrir l'application ; lancez-la ensuite avec `python frontend/app.py`.
 
 Le tableau de bord et l'ETL (Q11) lisent la même base. Les relevés chargés par l'ETL apparaissent donc sur la carte, après **Actualiser** (ou un rechargement de la page, au plus tard 60 s après). Pendant la démo, Sousse Nord est d'abord absent de la carte, puis il apparaît une fois l'ETL passé.
 

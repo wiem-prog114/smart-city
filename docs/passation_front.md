@@ -3,6 +3,8 @@
 Projet Smart City Analytics Platform (Neo-Sousse 2030), module IA2, ENISo.
 De Wiem à Amal, le 19/12/2026, à partir du tag `v1.0-base`.
 
+> **Document d'archive.** Ce travail est terminé : depuis le 29/12/2026, une interface React servie par FastAPI remplace Streamlit. Les passages sur Streamlit, les onglets, les textes testés et la branche `design` décrivent l'ancienne version. Pour installer, lancer ou modifier le tableau de bord actuel, suivre [frontend/README.md](../frontend/README.md). Les règles d'affichage des données (section 3, point 5) restent valables.
+
 ## En bref
 
 La base de données (Q9), l'ETL (Q11) et un tableau de bord Streamlit **fonctionnel mais simple** (Q10) sont livrés et testés. Ton travail consiste à refaire le **design** du tableau de bord dans `frontend/`. Les données, les vues et l'ETL ne changent pas.
