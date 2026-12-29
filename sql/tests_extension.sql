@@ -29,6 +29,16 @@ BEGIN
         $q$INSERT INTO mesure SELECT uuid_capteur,'REMPL',now(),101 FROM capteur WHERE type='déchets' LIMIT 1$q$,'mesure_remplissage_max');
     PERFORM pg_temp.attendre_rejet('intervention avant l''installation',
         $q$UPDATE intervention SET date_intervention='1990-01-01' WHERE id_intervention=3$q$,'intervention_apres_installation');
+    PERFORM pg_temp.attendre_rejet('mesure avant l''installation',
+        $q$INSERT INTO mesure VALUES ('00000000-0000-4000-8000-000000000001','PM2.5','1990-01-01',5)$q$,'mesure_apres_installation');
+    PERFORM pg_temp.attendre_rejet('compatibilité retirée alors que des mesures existent',
+        $q$DELETE FROM compatibilite WHERE code_grandeur='PM2.5'$q$,'compatibilite_utilisee');
+    PERFORM pg_temp.attendre_rejet('intervenant ajouté à deux opérations simultanées',
+        $q$WITH i AS (INSERT INTO intervention SELECT 903,uuid_capteur,'T05',date_intervention+interval '1 minute','corrective',10,5,0,NULL,'en attente',NULL
+           FROM intervention WHERE id_intervention=1) INSERT INTO effectue VALUES (903,'T01')$q$,'intervenant_disponible');
+    PERFORM pg_temp.attendre_rejet('opération déplacée sur un créneau occupé',
+        $q$UPDATE intervention SET date_intervention=(SELECT date_intervention FROM intervention WHERE id_intervention=11)
+           WHERE id_intervention=14 $q$,'intervenant_disponible');
     PERFORM pg_temp.attendre_rejet('deux trajets simultanés du même véhicule',
         $q$INSERT INTO trajet SELECT 5000,plaque,date_depart+interval '1 minute','A','B',5,1 FROM trajet WHERE id_trajet=1$q$,'trajet_sans_chevauchement');
     PERFORM pg_temp.attendre_rejet('deux statuts au même moment',

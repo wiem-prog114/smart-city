@@ -62,7 +62,10 @@ FROM ecart JOIN dispersion d USING (uuid_capteur) JOIN arrondissement a USING (c
 GROUP BY uuid_capteur, a.code_arrondissement, d.biais;
 
 -- 3. Quel capteur visiter d'abord ? Score sur 100, explicable : chaque point a
---    une cause affichée. Les poids sont une hypothèse du projet, à discuter ;
+--    une cause affichée. Il reprend
+--    les trois questions de l'AMDEC : gravité (points_etat), occurrence
+--    (points_pannes), détection (points_ecarts), plus l'ancienneté de la dernière
+--    visite. Les poids restent une hypothèse du projet (docs/theorie/extension.md) ;
 --    ce score propose, un technicien décide.
 CREATE VIEW pilotage.v_priorite_maintenance AS
 WITH faits AS (
@@ -95,7 +98,8 @@ SELECT uuid_capteur, arrondissement, type, statut,
                 WHEN p_etat > 0 THEN 'déclaré actif, muet depuis plus de 24 h' END,
            jours_sans_visite || ' j sans visite',
            CASE WHEN pannes > 0 THEN pannes || ' panne(s) en 180 j' END,
-           CASE WHEN p_ecarts > 0 THEN round(100*part_ecarts,1) || ' % de relevés isolés' END) AS motifs
+           CASE WHEN p_ecarts > 0 THEN round(100*part_ecarts,1) || ' % de relevés isolés' END) AS motifs,
+       p_etat AS points_etat, p_visite::int AS points_visite, p_pannes::int AS points_pannes, p_ecarts::int AS points_ecarts
 FROM points;
 
 -- 4. Estimer le PM2.5 là où il n'y a pas de sonde : moyenne des sondes sur

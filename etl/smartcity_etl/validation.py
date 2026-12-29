@@ -13,9 +13,12 @@ et >= 0, clés étrangères) pour rejeter la ligne seule, au lieu de faire
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+
+# Tunisie : UTC+1 toute l'année ; décalage fixe pour ne pas dépendre de tzdata sous Windows.
+TUNIS = timezone(timedelta(hours=1))
 
 COLONNES = ("uuid_capteur", "code_grandeur", "instant", "valeur")
 
@@ -28,6 +31,10 @@ GRANDEURS_PAR_TYPE = {
     "déchets": frozenset({"REMPL"}),
     "éclairage": frozenset({"ECL"}),
 }
+
+
+# Plafond physique, comme mesure_remplissage_max dans sql/09.
+MAXIMUMS = {"REMPL": Decimal(100)}
 
 
 @dataclass(frozen=True)
@@ -53,6 +60,7 @@ class Referentiel:
     capteurs: dict[str, str]  # uuid -> type
     grandeurs: frozenset[str]
     maintenant: datetime  # now() du serveur, avec fuseau
+    installations: dict[str, date] = field(default_factory=dict)  # uuid -> date d'installation (Tunis)
 
 
 def verifier_entete(entete: list[str] | None) -> None:
@@ -118,6 +126,11 @@ def valider_ligne(champs: dict, ref: Referentiel) -> Releve:
     type_capteur = ref.capteurs[capteur]
     if grandeur not in GRANDEURS_PAR_TYPE.get(type_capteur, frozenset()):
         raise LigneInvalide(f"grandeur {grandeur} incompatible avec un capteur de type {type_capteur}")
+    if grandeur in MAXIMUMS and valeur > MAXIMUMS[grandeur]:
+        raise LigneInvalide(f"valeur {valeur} au-dessus du maximum {MAXIMUMS[grandeur]} de {grandeur}")
+    installation = ref.installations.get(capteur)
+    if installation and instant.astimezone(TUNIS).date() < installation:
+        raise LigneInvalide(f"instant antérieur à l'installation du capteur ({installation})")
     return Releve(capteur, grandeur, instant, valeur)
 
 

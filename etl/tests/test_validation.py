@@ -1,9 +1,10 @@
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import pytest
 
-from smartcity_etl.validation import LigneInvalide, dedoublonner, valider_ligne, verifier_entete
+from smartcity_etl.validation import LigneInvalide, Referentiel, dedoublonner, valider_ligne, verifier_entete
 
 AIR = "00000000-0000-4000-8000-000000000001"
 
@@ -74,3 +75,20 @@ def test_dedoublonnage(referentiel):
     assert ignorees == 1
     assert [n for n, _, _ in rejets] == [4, 5]
     assert "lignes 4, 5" in rejets[0][2]
+
+
+def test_remplissage_plafonne():
+    dechets = "00000000-0000-4000-8000-000000000003"
+    ref = Referentiel({dechets: "déchets"}, frozenset({"REMPL"}), datetime(2026, 12, 17, tzinfo=timezone.utc))
+    assert valider_ligne(ligne(uuid_capteur=dechets, code_grandeur="REMPL", valeur="100"), ref).valeur == 100
+    with pytest.raises(LigneInvalide, match="maximum"):
+        valider_ligne(ligne(uuid_capteur=dechets, code_grandeur="REMPL", valeur="100.1"), ref)
+
+
+def test_releve_avant_installation(referentiel):
+    capteur = ligne()["uuid_capteur"]
+    ref = replace(referentiel, installations={capteur: date(2026, 12, 16)})
+    # 23:30 UTC le 15 est déjà le 16 à Tunis.
+    valider_ligne(ligne(instant="2026-12-15T23:30:00Z"), ref)
+    with pytest.raises(LigneInvalide, match="installation"):
+        valider_ligne(ligne(instant="2026-12-15T22:30:00Z"), ref)

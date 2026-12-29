@@ -22,7 +22,7 @@ INSERT INTO compatibilite VALUES
 
 -- Contrôle par instruction, et non par ligne : une seule jointure pour tout un
 -- lot de l'ETL, grâce à la table de transition.
-CREATE FUNCTION verifier_compatibilite_mesure() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION verifier_mesures() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE fautif record;
 BEGIN
     SELECT n.code_grandeur, c.type INTO fautif
@@ -34,13 +34,18 @@ BEGIN
         RAISE EXCEPTION 'Grandeur % incompatible avec un capteur de type %', fautif.code_grandeur, fautif.type
             USING ERRCODE = '23514', CONSTRAINT = 'mesure_grandeur_compatible';
     END IF;
+    IF EXISTS (SELECT FROM nouvelles n JOIN capteur c USING (uuid_capteur)
+               WHERE (n.instant AT TIME ZONE 'Africa/Tunis')::date < c.date_installation) THEN
+        RAISE EXCEPTION 'Mesure antérieure à l''installation du capteur'
+            USING ERRCODE = '23514', CONSTRAINT = 'mesure_apres_installation';
+    END IF;
     RETURN NULL;
 END;
 $$;
 CREATE TRIGGER compatibilite_insertion AFTER INSERT ON mesure
-    REFERENCING NEW TABLE AS nouvelles FOR EACH STATEMENT EXECUTE FUNCTION verifier_compatibilite_mesure();
+    REFERENCING NEW TABLE AS nouvelles FOR EACH STATEMENT EXECUTE FUNCTION verifier_mesures();
 CREATE TRIGGER compatibilite_modification AFTER UPDATE ON mesure
-    REFERENCING NEW TABLE AS nouvelles FOR EACH STATEMENT EXECUTE FUNCTION verifier_compatibilite_mesure();
+    REFERENCING NEW TABLE AS nouvelles FOR EACH STATEMENT EXECUTE FUNCTION verifier_mesures();
 
 -- Le type d'un capteur qui a déjà des mesures est figé : le changer rendrait
 -- son historique incohérent.
@@ -55,6 +60,20 @@ END;
 $$;
 CREATE TRIGGER type_fige BEFORE UPDATE OF type ON capteur
     FOR EACH ROW WHEN (NEW.type <> OLD.type) EXECUTE FUNCTION figer_type_capteur();
+
+-- Retirer un couple encore utilisé rendrait des mesures enregistrées invalides.
+CREATE FUNCTION proteger_compatibilite() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF EXISTS (SELECT FROM mesure m JOIN capteur c USING (uuid_capteur)
+               WHERE m.code_grandeur = OLD.code_grandeur AND c.type = OLD.type_capteur) THEN
+        RAISE EXCEPTION 'Compatibilité % / % : des mesures en dépendent', OLD.code_grandeur, OLD.type_capteur
+            USING ERRCODE = '23514', CONSTRAINT = 'compatibilite_utilisee';
+    END IF;
+    RETURN CASE TG_OP WHEN 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+CREATE TRIGGER compatibilite_protegee BEFORE DELETE OR UPDATE ON compatibilite
+    FOR EACH ROW EXECUTE FUNCTION proteger_compatibilite();
 
 -- 2. Bornes et chronologie ----------------------------------------------------
 ALTER TABLE mesure ADD CONSTRAINT mesure_remplissage_max
@@ -81,6 +100,36 @@ LANGUAGE sql IMMUTABLE STRICT AS
 $$ SELECT tstzrange(depart, depart + make_interval(mins => duree_min), '[)') $$;
 ALTER TABLE trajet ADD CONSTRAINT trajet_sans_chevauchement
     EXCLUDE USING gist (plaque WITH =, periode_trajet(date_depart, duree_min) WITH &&);
+
+-- Un intervenant ne travaille pas sur deux opérations en même temps. La règle
+-- traverse effectue et intervention : EXCLUDE ne suffit pas. Le verrou sur le
+-- technicien empêche deux transactions simultanées de se croiser. Le validateur
+-- n'est pas concerné : il contrôle, il n'est pas sur place.
+CREATE FUNCTION verifier_disponibilite_intervenant() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE conflit record;
+BEGIN
+    PERFORM FROM technicien WHERE matricule IN
+        (SELECT matricule FROM effectue WHERE id_intervention = NEW.id_intervention)
+        ORDER BY matricule FOR NO KEY UPDATE;
+    SELECT e.matricule, b.id_intervention INTO conflit
+    FROM effectue e JOIN intervention a USING (id_intervention)
+    JOIN effectue f ON f.matricule = e.matricule AND f.id_intervention <> e.id_intervention
+    JOIN intervention b ON b.id_intervention = f.id_intervention
+    WHERE e.id_intervention = NEW.id_intervention
+      AND a.date_intervention < b.date_intervention + make_interval(mins => b.duree_min)
+      AND b.date_intervention < a.date_intervention + make_interval(mins => a.duree_min)
+    LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'Technicien % déjà occupé par l''intervention %', conflit.matricule, conflit.id_intervention
+            USING ERRCODE = '23514', CONSTRAINT = 'intervenant_disponible';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER intervenant_disponible_equipe AFTER INSERT OR UPDATE ON effectue
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verifier_disponibilite_intervenant();
+CREATE CONSTRAINT TRIGGER intervenant_disponible_horaire AFTER UPDATE OF date_intervention, duree_min ON intervention
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verifier_disponibilite_intervenant();
 
 -- 4. Historique des statuts : clé temporelle -----------------------------------
 -- capteur.statut ne connaît que l'instant présent. Cette relation garde les

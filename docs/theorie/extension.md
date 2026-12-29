@@ -59,7 +59,7 @@ Dans les trois cas, l'algorithme de poursuite prouve une jointure sans perte et 
 
 ## Q9 : règles ajoutées
 
-Dans [`sql/09_regles_avancees.sql`](../../sql/09_regles_avancees.sql), chacune vérifiée par [`sql/tests_extension.sql`](../../sql/tests_extension.sql) :
+Dans [`sql/09_regles_avancees.sql`](../../sql/09_regles_avancees.sql), chacune vérifiée par [`sql/tests_extension.sql`](../../sql/tests_extension.sql). Le jeu de données étant daté par rapport au chargement, tous les tests ont été rejoués à huit dates, dont le 1er janvier, le 1er mars et minuit passé à Tunis.
 
 | Règle | Mécanisme |
 |---|---|
@@ -67,10 +67,15 @@ Dans [`sql/09_regles_avancees.sql`](../../sql/09_regles_avancees.sql), chacune v
 | Le type d'un capteur qui a des mesures est figé | déclencheur |
 | Un remplissage ne dépasse pas 100 % | `CHECK` |
 | Une intervention suit l'installation du capteur | déclencheur |
+| Une mesure suit l'installation du capteur | déclencheur par instruction |
+| Une compatibilité utilisée par des mesures ne peut être retirée | déclencheur |
+| Un intervenant n'est pas sur deux opérations à la fois | déclencheur différé, avec verrou sur le technicien |
 | Un véhicule ne fait pas deux trajets à la fois | contrainte `EXCLUDE` sur un intervalle |
 | Un capteur n'a qu'un statut à la fois | `WITHOUT OVERLAPS` |
 
-**Non couvert :** un technicien peut encore figurer sur deux interventions simultanées ; une mesure peut précéder l'installation du capteur ; et retirer une ligne de `compatibilite` ne revérifie pas les mesures déjà enregistrées.
+L'ETL applique les mêmes règles ligne par ligne : une ligne fautive part dans les rejets, le reste du fichier est chargé.
+
+**Non couvert :** changer la date d'installation d'un capteur ne revérifie pas ses mesures ; `courriel` et `telephone` ne sont pas contrôlés ; le nom d'un arrondissement n'est pas unique, alors que les vues n'affichent que lui.
 
 ## Analyses originales
 
@@ -88,7 +93,13 @@ Dans [`sql/10_analyses_avancees.sql`](../../sql/10_analyses_avancees.sql), sché
 | Qui a suivi toutes les consultations du premier du classement ? | `v_citoyens_assidus` | division relationnelle |
 | Où sont les véhicules maintenant ? | `v_positions_actuelles` | `DISTINCT ON` |
 
-**Ce que ces analyses ne prouvent pas.** L'estimation est fragile : en cachant tour à tour chaque zone mesurée, l'erreur va de 2,4 à 9,1 µg/m³ (chargement du 29/12/2026). Trois zones ne suffisent pas, et c'est un argument pour équiper Sousse Nord. Les poids du score de maintenance sont une hypothèse à discuter : le score propose, un technicien décide. Enfin, le bruit et les pics des données sont simulés ; le diagnostic des sondes montre la méthode, pas de vraies pannes.
+**Ce que ces analyses ne prouvent pas.** L'estimation est fragile : en cachant tour à tour chaque zone mesurée, l'erreur va de 2,4 à 9,1 µg/m³ (chargement du 29/12/2026). Trois zones ne suffisent pas, et c'est un argument pour équiper Sousse Nord. Enfin, le bruit et les pics des données sont simulés ; le diagnostic des sondes montre la méthode, pas de vraies pannes.
+
+### D'où vient le score de maintenance
+
+Il reprend les trois questions de l'[AMDEC](https://www.ibm.com/fr-fr/think/topics/fmea) : gravité (l'état du capteur, 40 points), occurrence (les pannes récentes, 20), détection (les relevés isolés, 15). On ajoute l'ancienneté de la dernière visite (25). L'AMDEC multiplie ses notes ; nous les additionnons, pour qu'un capteur muet mais sans panne passée ne tombe pas à zéro.
+
+Aucune norme ne fixe ces poids : ils restent notre hypothèse. On a donc mesuré leur influence en multipliant chacun par 0,5, 1 ou 1,5, soit 81 combinaisons (données du 29/12/2026). Quatre des cinq premiers capteurs restent toujours dans les dix premiers, et le cinquième dans 78 cas sur 81. Le capteur classé premier reste entre la 1re et la 4e place. Plus bas, l'ordre dépend des poids : le score propose, un technicien décide.
 
 ## Performance sur 5,26 millions de relevés
 

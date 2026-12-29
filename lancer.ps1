@@ -141,10 +141,11 @@ try {
     }
 
     Write-Etape "5. Installation de deux sondes d'air à Sousse Nord"
+    # Installées deux jours plus tôt : leurs relevés couvrent les dernières 24 h.
     # Type et propriétaire recopiés d'une sonde d'air existante (site 1 de Médina).
     $sondes = @"
 INSERT INTO capteur
-SELECT s.uuid_capteur::uuid, modele.type, s.latitude, s.longitude, 'actif', current_date,
+SELECT s.uuid_capteur::uuid, modele.type, s.latitude, s.longitude, 'actif', current_date - 2,
        modele.id_proprietaire, 'SNO'
 FROM (VALUES ('00000000-0000-4000-8000-000000000041', 35.8590, 10.6045),
              ('00000000-0000-4000-8000-000000000042', 35.8562, 10.6025)) AS s(uuid_capteur, latitude, longitude)
