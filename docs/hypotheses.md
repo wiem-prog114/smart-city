@@ -4,7 +4,7 @@ L'enseignant ne pouvant pas être consulté, ces choix sont **arrêtés** pour l
 
 | Hypothèse | Raison |
 |---|---|
-| Une zone correspond à un arrondissement. Les zones du jeu de données sont **fictives** : leurs noms évoquent des quartiers de Sousse, sans limites ni codes officiels. | L'arrondissement est déjà l'échelle demandée pour la disponibilité ; le scénario Neo-Sousse 2030 est fictif. |
+| Une zone correspond à un arrondissement. Les zones et leurs quartiers existent, mais les appareils et leurs valeurs sont **fictifs** ([détail](#vrais-quartiers-valeurs-inventées)). Nos codes ne sont pas des codes officiels. | L'arrondissement est déjà l'échelle demandée pour la disponibilité ; le scénario Neo-Sousse 2030 est fictif. |
 | L'arrondissement d'un capteur est un **rattachement administratif déclaré à l'installation**, et non un calcul à partir de ses coordonnées GPS. | Les coordonnées sont approximatives ; un capteur en limite de zone pourrait être classé dans la mauvaise zone. Le rattachement déclaré est la donnée de référence, d'où `uuid_capteur → code_arrondissement` sans DF `(latitude, longitude) → code_arrondissement`. |
 | La pollution correspond à la moyenne des mesures de PM2.5 des dernières 24 heures. | Il faut un indicateur et une fenêtre communs pour comparer les zones. |
 | La disponibilité est le nombre de capteurs actifs divisé par le nombre total de capteurs, selon leur statut actuel. | Le statut courant permet de calculer un indicateur immédiatement interprétable. |
@@ -29,13 +29,21 @@ L'enseignant ne pouvant pas être consulté, ces choix sont **arrêtés** pour l
 - **Date d'installation sur le capteur.** Un propriétaire qui possède deux capteurs peut les avoir installés à des dates différentes ; la placer sur le propriétaire créerait une DF fausse. Le sujet la cite près du propriétaire, mais elle ne peut décrire que le capteur.
 - **PM2.5 sur 24 h.** C'est le polluant de référence le plus courant pour la qualité de l'air urbaine, et les capteurs d'air du parc le mesurent tous ; 24 h correspond à la durée de référence de ses valeurs guides journalières.
 
+## Vrais quartiers, valeurs inventées
+
+- **24 quartiers réels**, de Chott Meriem à Sidi Abdelhamid. Noms et limites : OpenStreetMap, par [Overture Maps](https://overturemaps.org) (version 2026-12-16.0). Chaque point a été vérifié à l'intérieur de son quartier.
+- **Huit zones.** Médina, Riadh et Nord sont des arrondissements de la [commune de Sousse](https://plans-climat.aimf.asso.fr/wp-content/uploads/2024/05/TUN_Sousse_1.pdf). Jawhara et Sidi Abdelhamid sont des [délégations](https://citypopulation.de/en/tunisia/admin/31__sousse). Hammam Sousse, Akouda et Kalâa Sghira sont des communes voisines. La table `arrondissement` les range au même niveau : c'est une simplification.
+- **Khezama est rattaché à Sousse Nord** : c'est notre choix. Côté délégations, Khezama dépend de Sousse Médina et Khezama Ouest (Oued Blibane) de Sousse Jawhara.
+- **Aucun de ces appareils n'existe.** Les valeurs suivent des niveaux choisis par zone : plus de poussières au centre et près de la zone industrielle, moins à Chott Meriem ; des pointes de voitures vers 8 h et 18 h ; une pointe d'électricité le soir.
+- **Véhicules** : positions et trajets sur les vraies rues d'OpenStreetMap, mais les lignes de bus sont inventées.
+
 ## Page des habitants
 
 - **Quatre mots pour l'air**, d'après la moyenne de PM2.5 sur 24 h : bon jusqu'à 15 µg/m³, moyen jusqu'à 25, mauvais jusqu'à 50, très mauvais au-delà. 15 est la valeur guide journalière de l'OMS (2021) ; 25 et 50 sont ses cibles intermédiaires 4 et 2 ([résumé](https://www.airclim.org/who-air-quality-guidelines)). Les mots sont notre choix.
 - **Conseils par personne** : enfants, personnes âgées, femmes enceintes et asthmatiques réduisent leurs efforts avant les autres, comme dans le [guide AirNow](https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf) de l'agence américaine de l'environnement. Ses seuils diffèrent des nôtres. Ces conseils ne remplacent pas un médecin.
 - **Chaleur** : à partir de 30 °C (notre choix, l'OMS ne donne pas de seuil), la page conseille de boire et de rester au frais aux heures les plus chaudes ([OMS Europe](https://www.who.int/europe/fr/news/item/23-06-2025-how-summer-heat-impacts-health-and-how-to--keepcool)).
 - **Températures de démonstration** : minimum et maximum moyens de Sousse par mois, 1991-2020 ([climat de Sousse](https://www.climatsetvoyages.com/climat/tunisie/sousse)). L'écart entre quartiers (jusqu'à 1,8 °C la nuit) est inventé. `mesure.valeur` refuse les valeurs négatives : sans conséquence à Sousse, à revoir pour une ville où il gèle.
-- **Voitures et piétons de démonstration** : niveaux inventés, plus élevés en ville qu'à Riadh, avec des pointes. Les bornes « peu, assez, beaucoup » sont notre choix.
+- **Voitures et piétons de démonstration** : niveaux inventés, plus élevés au centre qu'à Akouda ou à Riadh, avec des pointes. Les bornes « peu, assez, beaucoup » sont notre choix.
 - **Numéros d'urgence** : 190, 197 et 198 ([ministère français des Affaires étrangères](https://www.diplomatie.gouv.fr/fr/information-par-pays/tunisie/conseils-aux-voyageurs-contacts-utiles)).
 
 ## Gain de CO₂ par kilomètre

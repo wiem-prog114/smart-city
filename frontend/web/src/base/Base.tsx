@@ -144,7 +144,7 @@ export function Base() {
         <section id="extension" className="bloc fond">
           <header>
             <h2>Au-delà du sujet</h2>
-            <p className="constat">2 relations, 9 règles, 4 index et {ANALYSES.length} analyses de plus, sans toucher aux {modele.tables.length} premières tables ni aux six vues du contrat.</p>
+            <p className="constat">3 relations, 9 règles, 4 index et {ANALYSES.length} analyses de plus, sans toucher aux {modele.tables.length} premières tables ni aux six vues du contrat.</p>
             <p className="note">Raisonnement et limites : docs/theorie/extension.md. SQL : sql/09, sql/10 et sql/11.</p>
           </header>
           <div className="figure"><Extension sql={modele.extension} /></div>

@@ -30,8 +30,8 @@ ACCELERATION = 1.0  # m/s², confortable pour des passagers
 FREINAGE = 1.3
 GAIN_CO2 = {"Navette autonome": 0.17, "Utilitaire autonome": 0.09, "Bus municipal": 0.32}  # kg/km, docs/hypotheses.md
 GRANDEUR = {"qualité de l’air": "PM2.5", "trafic": "DEBIT", "énergie": "PUISS", "déchets": "REMPL", "éclairage": "ECL"}
-SONDES_NORD = (("00000000-0000-4000-8000-000000000041", 35.8590, 10.6045),
-               ("00000000-0000-4000-8000-000000000042", 35.8562, 10.6025))
+SONDES_NORD = (("00000000-0000-4000-8000-000000000041", 35.8528, 10.6116),
+               ("00000000-0000-4000-8000-000000000042", 35.8442, 10.6068))
 
 
 def metres(a, b) -> float:
@@ -162,10 +162,16 @@ class Simulation:
             cur.execute("SELECT demo.debit(%s, %s, now())", (c["code"], int(uuid[-2:])))
             cible, bruit, inertie = float(cur.fetchone()[0]), 9.0, 0.6
         elif c["type"] == "énergie":
-            cible, bruit, inertie = 13.8 * {"MED": 1.4, "JWH": 1.2}.get(c["code"], 1), 0.7, 0.3
+            cur.execute("SELECT demo.puissance(%s, %s, now())", (c["code"], int(uuid[-2:])))
+            cible, bruit, inertie = float(cur.fetchone()[0]), 0.2, 0.3
         elif c["type"] == "déchets":
-            ancien = self.niveaux.get(uuid, self.hasard.uniform(25, 70))
-            cible, bruit, inertie = min(95.0, ancien + 0.05), 0.0, 1.0
+            # Un point par heure, comme dans la démo, puis la collecte vide le bac.
+            if uuid not in self.niveaux:
+                cur.execute("SELECT valeur FROM mesure WHERE uuid_capteur = %s AND code_grandeur = 'REMPL' "
+                            "ORDER BY instant DESC LIMIT 1", (uuid,))
+                self.niveaux[uuid] = float(cur.fetchone()[0])
+            ancien = self.niveaux[uuid]
+            cible, bruit, inertie = 25.0 if ancien >= 73 else ancien + 1 / 60, 0.0, 1.0
         else:
             cible, bruit, inertie = (2100, 60.0, 0.5) if 7 <= h < 18 else (25, 1.0, 0.5)
         avant = self.niveaux.get(uuid, cible)

@@ -1,7 +1,7 @@
 import type { Infos } from "../types";
 import { conseiller, type Groupe, GROUPES, SEUIL_CHAUD } from "./conseils";
 import { type Couche, COUCHES, expliquer, peuDEcart } from "./couches";
-import { meilleuresHeures, MOT_AIR, niveau, type Quartier, quartierProche, REPERES } from "./regles";
+import { type Lieu, meilleuresHeures, metres, MOT_AIR, niveau, type Quartier, REPERES } from "./regles";
 
 export type Sujet =
   | "fragile" | "pollue" | "chaud" | "voitures" | "monde" | "quand" | "bus" | "duree" | "poubelles" | "lumiere"
@@ -49,8 +49,7 @@ export interface Demande {
   quartier?: string;
   /** « Le moins » ou « le meilleur » plutôt que « le plus ». */
   inverse?: boolean;
-  /** Lieu cité, quand ce n'est pas le nom d'un quartier. */
-  lieu?: string;
+  /** Arrêts et repères cités, pour les trajets. */
   lieux?: string[];
   absence?: Absence;
   /** Question sur l'heure : les départs de bus passent avant leur position. */
@@ -67,10 +66,10 @@ const ABSENCES = {
   bruit: [/bruit|bruyant|silence/, "Nous ne mesurons pas le bruit, mais nous comptons les voitures.", "voitures"],
   prevision: [/demain|prevision|semaine prochaine/, "Nous ne prévoyons pas l’avenir : nous montrons ce qui a été mesuré.", "quand"],
   meteo: [/pluie|pleu|\bvent\b|meteo|orage|humidite|\buv\b/, "Nous ne mesurons ni la pluie ni le vent, seulement la température.", "chaud"],
-  mer: [/plage|\bmer\b|baign|meduse|nager/, "Nous ne mesurons pas la mer : ni la propreté de l’eau, ni les vagues.", "chaud"],
+  mer: [/\bmer\b|baign|meduse|nager/, "Nous ne mesurons pas la mer : ni la propreté de l’eau, ni les vagues.", "chaud"],
   parking: [/parking|\bgarer\b|stationne/, "Nous ne savons pas où il reste des places de parking.", "voitures"],
   eau: [/\beau\b|robinet|coupure/, "Nous ne suivons ni l’eau du robinet ni les coupures.", undefined],
-  ailleurs: [/monastir|kantaoui|msaken|akouda|kalaa|hammam|\btunis\b|sfax/, "Nous suivons seulement quatre quartiers : Sousse Médina, Jawhara, Riadh et Nord.", "pollue"],
+  ailleurs: [/monastir|msaken|enfidha|hergla|\btunis\b|sfax/, "Nous suivons seulement le Grand Sousse, de Chott Meriem à Sidi Abdelhamid.", "pollue"],
   prix: [/billet|ticket|tarif|\bprix\b/, "Nous n’avons pas le prix des bus.", "bus"],
   securite: [/securite|agress|voleur|dangereu|\bdanger/, "Nous ne mesurons pas la sécurité des quartiers.", undefined],
   soins: [/pharmac|medecin|docteur|clinique/, "Nous n’avons pas la liste des médecins ni des pharmacies.", "urgence"],
@@ -88,6 +87,17 @@ const GROUPE: [Groupe, RegExp][] = [
   ["nonfumeur", /non fumeu|fume pas/],
   ["dehors", /travaill\w* dehors|chantier|\bsport|courir|velo|jogging/],
 ];
+/** Façons de nommer un quartier ; le plus précis d'abord. À gauche, le nom dans la base (sql/11). */
+const NOMS: [string, RegExp][] = [
+  ["Khezama Ouest", /k[he]*z[ae]*ma ouest/], ["Khezama", /k[he]*z[ae]*ma|sousse nord/],
+  ["Plage de Hammam Sousse", /plage (de |a )?hammam/], ["Hammam Sousse, le centre", /hammam/],
+  ["Chott Meriem", /ch[aou]t+e? (el )?m[ae]r/], ["El Kantaoui", /kantaoui|kantawi/], ["Tantana", /tantana/], ["Akouda, le centre", /akouda/],
+  ["Kalâa Sghira", /kalaa/], ["Taïeb Mhiri", /mhiri|gare routiere/], ["Ksibet Echatt", /ksibet|zone industriel/],
+  ["Sidi Abdelhamid", /abdelhamid|abdlhamid/], ["Ibn Khaldoun", /khaldoun/], ["Ali Belhaouane", /belhaou/],
+  ["Boujaafar, la Corniche", /bou ?ja+far|corniche/], ["Centre-ville, la gare", /centre ville|\bgare\b|bab ?bhar|le port\b|port de sousse|trocadero/],
+  ["Médina, vieille ville", /medina|vieille ville/], ["Sahloul", /sahloul/], ["Bouhsina", /bou?h?sina|stade olympique/], ["Hédi Chaker", /chaker/],
+  ["Jawhara", /ja?o?u?w?hara/], ["Ezzouhour", /zouhour/], ["El Ahd El Jadid", /\bahd\b|eniso/], ["Cité Riadh", /riadh?\b/],
+];
 const SUJETS: [Sujet, RegExp][] = [
   ["climat", /climat|diesel|rechauffement|(bus|navettes?) .*pollu/],
   ["duree", /combien de temps|duree|trajet|combien de minutes/],
@@ -104,7 +114,7 @@ const SUJETS: [Sujet, RegExp][] = [
   ["savoir", /savez|capteur|appareil|mesure|fiable|poussiere|vrais? chiffre|donnees/],
   ["pollue", /pollu|\bair\b|respir|fenetre|propre|\bsain|meilleur quartier/],
 ];
-const MOTS = "pollution pollue pollen poubelle poubelles dechets voiture voitures circulation trafic embouteillage chaleur chaud temperature canicule asthme allergie allergique enceinte enfant enfants cigarette lampadaire lampadaires eclairage lumiere trajet navette respirer medina jawhara riadh sahloul boujaafar plage parking capteur quand quartier bruit foule".split(" ");
+const MOTS = "pollution pollue pollen poubelle poubelles dechets voiture voitures circulation trafic embouteillage chaleur chaud temperature canicule asthme allergie allergique enceinte enfant enfants cigarette lampadaire lampadaires eclairage lumiere trajet navette respirer medina jawhara riadh sahloul boujaafar plage parking kantaoui khezama akouda hammam bouhsina meriem capteur quand quartier bruit foule".split(" ");
 
 function proche(a: string, b: string) {
   if (Math.abs(a.length - b.length) > 1) return false;
@@ -126,12 +136,10 @@ export function comprendre(texte: string, tous: Quartier[], mien: string | null 
   const groupe = trouve(GROUPE);
   const cites = REPERES.map((r) => ({ r, i: s.search(r.cherche) })).filter((x) => x.i >= 0 && !(x.r.nom === "Sahloul" && /hopital/.test(s)))
     .sort((a, b) => a.i - b.i).map((x) => x.r);
-  const direct = tous.find((q) => s.includes(simplifier(q.nom).replace("sousse ", "")) && !/^(nord|sud)/.test(simplifier(q.nom).replace("sousse ", "")))
-    ?? tous.find((q) => s.includes(simplifier(q.nom)));
-  const quartier = direct ?? (cites[0] && quartierProche(cites[0], tous)) ?? undefined;
+  const quartier = NOMS.flatMap(([nom, r]) => (r.test(s) ? tous.find((q) => q.nom === nom) ?? [] : []))[0];
   const chezMoi = !quartier && !/\bou\b/.test(s) && /fenetre|chez (moi|nous)|mon quartier|\bici\b|aujourd|sortir/.test(s) ? mien ?? undefined : undefined;
   const base: Omit<Demande, "sujet"> = {
-    groupe, quartier: quartier?.nom ?? chezMoi, libre: true, heure: /quand|heure|horaire|prochain|depart/.test(s), lieu: direct ? undefined : cites[0]?.nom, lieux: cites.map((r) => r.nom),
+    groupe, quartier: quartier?.nom ?? chezMoi, libre: true, heure: /quand|heure|horaire|prochain|depart/.test(s), lieux: cites.map((r) => r.nom),
     inverse: /\bmoins\b|calme|meilleur|propre|\bpur\b|frais|fraiche|froid|\bbon(ne)?\b|\bsain/.test(s) && !/\bpas (bon|propre|sain)|moins (bon|propre|sain)/.test(s),
   };
   const absence = (Object.keys(ABSENCES) as Absence[]).find((c) => ABSENCES[c][0].test(s) && !(c === "fumee" && groupe === "nonfumeur") && !(groupe && c === "securite"));
@@ -148,6 +156,10 @@ export function comprendre(texte: string, tous: Quartier[], mien: string | null 
 
 const entier = (v: number) => Math.round(v).toLocaleString("fr-FR");
 const liste = (noms: string[]) => (noms.length < 2 ? noms.join("") : `${noms.slice(0, -1).join(", ")} et ${noms.at(-1)}`);
+/** Au plus quatre noms : au-delà, une énumération ne se lit plus. */
+const nonMesures = (noms: string[], suite = "") => (!noms.length ? [] : noms.length > 4 ? [`${noms.length} autres quartiers ne sont pas mesurés${suite}.`] : [`${liste(noms)} : pas mesuré${suite}.`]);
+/** « Sahloul (Sousse Jawhara) » : le quartier, puis où il est. */
+const situer = (x: Quartier) => (x.zone && !x.nom.includes(x.zone.replace("Sousse ", "")) ? `${x.nom} (${x.zone})` : x.nom);
 const RIEN = "Aucun appareil n’a donné ce chiffre récemment. Nous ne savons pas.";
 const DIT = {
   pollue: { couche: "air", plus: "Le plus pollué", moins: "Le moins pollué" },
@@ -157,15 +169,18 @@ const DIT = {
   poubelles: { couche: "poubelles", plus: "Les poubelles les plus pleines", moins: "Les poubelles les moins pleines" },
 } as const;
 
+const PROCHE_M = 4000;
 export interface Contexte {
   d: Infos;
   tous: Quartier[];
   groupe: Groupe;
+  /** Quartier choisi par la personne. */
+  mien?: Quartier | null;
   /** Une phrase par bus, déjà triée du plus proche au plus lointain. */
   bus: string[];
 }
 
-export function repondre(q: Demande, { d, tous, groupe: choisi, bus }: Contexte): Reponse {
+export function repondre(q: Demande, { d, tous, groupe: choisi, mien, bus }: Contexte): Reponse {
   const groupe = q.groupe ?? choisi;
   const zone = tous.find((x) => x.nom === q.quartier);
   switch (q.sujet) {
@@ -174,7 +189,7 @@ export function repondre(q: Demande, { d, tous, groupe: choisi, bus }: Contexte)
       const c = COUCHES[couche];
       if (zone) return {
         phrases: [
-          ...(q.lieu ? [`${q.lieu} est près de ${zone.nom}.`] : []), ...expliquer(couche, zone, tous),
+          ...expliquer(couche, zone, tous),
           ...(q.sujet === "pollue" && zone.pm25 != null ? conseiller(groupe, niveau(zone.pm25), zone.chaleur?.maximum) : []),
         ],
         carte: couche,
@@ -184,8 +199,8 @@ export function repondre(q: Demande, { d, tous, groupe: choisi, bus }: Contexte)
       if (!mesures.length) return { phrases: [RIEN] };
       const dire = (x: Quartier) => {
         const v = c.valeur(x)!;
-        return couche === "air" ? `${x.nom}. L’air y est ${MOT_AIR[niveau(v)]}` : couche === "chaleur" ? `${x.nom}, ${entier(v)} degrés en ce moment`
-          : couche === "voitures" ? `${x.nom}, environ ${entier(v)} par heure, surtout vers ${x.voitures!.pointe} h` : couche === "monde" ? `${x.nom}, environ ${entier(v)} personnes par heure, surtout vers ${x.pietons!.pointe} h` : `${x.nom}, remplies à ${entier(v)} %`;
+        return couche === "air" ? `${situer(x)}. L’air y est ${MOT_AIR[niveau(v)]}` : couche === "chaleur" ? `${situer(x)}, ${entier(v)} degrés en ce moment`
+          : couche === "voitures" ? `${situer(x)}, environ ${entier(v)} par heure, surtout vers ${x.voitures!.pointe} h` : couche === "monde" ? `${situer(x)}, environ ${entier(v)} personnes par heure, surtout vers ${x.pietons!.pointe} h` : `${situer(x)}, remplies à ${entier(v)} %`;
       };
       const [haut, bas] = [`${plus} : ${dire(mesures[0]!)}.`, `${moins} : ${dire(mesures.at(-1)!)}.`];
       const sans = tous.filter((x) => !mesures.includes(x)).map((x) => x.nom);
@@ -194,25 +209,30 @@ export function repondre(q: Demande, { d, tous, groupe: choisi, bus }: Contexte)
           ...(mesures.length === 1 ? [`Un seul quartier est mesuré : ${dire(mesures[0]!)}.`] : q.inverse ? [bas, haut] : [haut, bas]),
           ...(q.sujet === "chaud" && mesures[0]!.chaleur!.maximum >= SEUIL_CHAUD ? ["Buvez de l’eau et restez au frais aux heures les plus chaudes."] : []),
           ...(q.sujet === "chaud" && mesures.length > 1 && peuDEcart(mesures) ? ["L’écart est petit : il fait presque pareil partout."] : []),
-          ...(sans.length ? [`${liste(sans)} : pas mesuré.`] : []),
+          ...nonMesures(sans),
         ],
         carte: couche,
       };
     }
     case "fragile": {
-      const mesures = tous.filter((x) => x.pm25 != null && !x.estime).sort((a, b) => a.pm25! - b.pm25!);
+      // Conseiller Chott Meriem à une famille de Sidi Abdelhamid n'aiderait pas : on cherche d'abord près de chez elle.
+      const pres = zone ?? mien;
+      const proches = pres ? tous.filter((x) => metres(x as Lieu, pres as Lieu) <= PROCHE_M) : tous;
+      const autour = proches.some((x) => x.pm25 != null && !x.estime) ? proches : tous;
+      const ici = pres && autour === proches ? `, près de ${zone ? zone.nom : "chez vous"}` : "";
+      const mesures = autour.filter((x) => x.pm25 != null && !x.estime).sort((a, b) => a.pm25! - b.pm25!);
       if (!mesures.length) return { phrases: [RIEN] };
       const [mieux, pire] = [mesures[0]!, mesures.at(-1)!];
-      const foule = tous.filter((x) => x.pietons).sort((a, b) => b.pietons!.parHeure - a.pietons!.parHeure)[0];
+      const foule = autour.filter((x) => x.pietons).sort((a, b) => b.pietons!.parHeure - a.pietons!.parHeure)[0];
       const g = groupe === "tous" && !q.libre ? "enfant" : groupe;
       const n = niveau(mieux.pm25!);
-      const sans = tous.filter((x) => !mesures.includes(x)).map((x) => x.nom);
+      const sans = autour.filter((x) => !mesures.includes(x)).map((x) => x.nom);
       return {
         phrases: [
-          `Pour ${GROUPES[g].pour}, préférez ${mieux.nom} : c’est l’air le moins pollué que nous avons mesuré. Il est ${MOT_AIR[n]}.`,
+          `Pour ${GROUPES[g].pour}${ici}, préférez ${situer(mieux)} : c’est l’air le moins pollué que nous avons mesuré. Il est ${MOT_AIR[n]}.`,
           ...conseiller(g, n, mieux.chaleur?.maximum),
           ...(pire !== mieux ? [`Évitez plutôt ${pire.nom} : l’air y est ${MOT_AIR[niveau(pire.pm25!)]}${foule === pire ? ", et c’est là qu’il y a le plus de monde" : ""}.`] : []),
-          ...(sans.length ? [`${liste(sans)} : pas mesuré, nous ne pouvons pas conseiller.`] : []),
+          ...nonMesures(sans, ", nous ne pouvons pas conseiller"),
         ],
         carte: "air",
         aussi: "quand",
@@ -261,12 +281,12 @@ export function repondre(q: Demande, { d, tous, groupe: choisi, bus }: Contexte)
     case "lumiere": {
       const l = d.vie?.eclairage.lignes ?? [];
       if (!l.length) return { phrases: [RIEN] };
-      const [oui, non] = [l.filter((x) => x.lux_nuit >= 5), l.filter((x) => x.lux_nuit < 5)].map((g) => g.map((x) => x.arrondissement)) as [string[], string[]];
-      const sans = tous.filter((x) => !l.some((e) => e.arrondissement === x.nom)).map((x) => x.nom);
+      const [oui, non] = [l.filter((x) => x.lux_nuit >= 5), l.filter((x) => x.lux_nuit < 5)].map((g) => g.map((x) => x.secteur)) as [string[], string[]];
+      const sans = tous.filter((x) => !l.some((e) => e.secteur === x.nom)).map((x) => x.nom);
       return { phrases: [
         ...(oui.length ? [`Oui, à ${liste(oui)} : les lampadaires suivis éclairaient la nuit dernière.`] : []),
         ...(non.length ? [`À ${liste(non)}, il faisait presque noir la nuit dernière.`] : []),
-        ...(sans.length ? [`${liste(sans)} : pas mesuré.`] : []),
+        ...nonMesures(sans),
         "Nous suivons quelques lampadaires, pas toutes les rues.",
       ] };
     }
@@ -274,20 +294,20 @@ export function repondre(q: Demande, { d, tous, groupe: choisi, bus }: Contexte)
       const l = [...(d.vie?.electricite.lignes ?? [])].sort((a, b) => b.puissance - a.puissance);
       const [haut, bas] = [l[0], l.at(-1)];
       if (!haut || !bas) return { phrases: [RIEN] };
-      const sans = tous.filter((x) => !l.some((e) => e.arrondissement === x.nom)).map((x) => x.nom);
+      const sans = tous.filter((x) => !l.some((e) => e.secteur === x.nom)).map((x) => x.nom);
       return { phrases: [
-        l.length < 2 ? `Un seul quartier est mesuré : ${haut.arrondissement}.`
-          : `${haut.arrondissement}. On y utilise ${entier(100 * (haut.puissance / bas.puissance - 1))} % d’électricité de plus qu’à ${bas.arrondissement}.`,
+        l.length < 2 ? `Un seul quartier est mesuré : ${haut.secteur}.`
+          : `${haut.secteur}. On y utilise ${entier(100 * (haut.puissance / bas.puissance - 1))} % d’électricité de plus qu’à ${bas.secteur}, le quartier qui en utilise le moins.`,
         "Nous suivons quelques compteurs de la ville, pas celui de votre maison.",
-        ...(sans.length ? [`${liste(sans)} : pas mesuré.`] : []),
+        ...nonMesures(sans),
       ] };
     }
     case "pannes": {
       const v = d.sources.predictif.lignes[0];
-      const parc = d.sources.dispo.lignes.filter((x) => !zone || x.arrondissement === zone.nom);
+      const parc = d.sources.dispo.lignes.filter((x) => !zone || x.arrondissement === (zone.zone ?? zone.nom));
       const [total, actifs] = parc.reduce(([t, a], x) => [t + x.total, a + x.actifs], [0, 0]);
       return { phrases: [
-        `${zone ? `${zone.nom} : ` : ""}${actifs} appareils de la ville sur ${total} fonctionnent. Les autres sont en panne ou en réparation.`,
+        `${zone ? `${zone.zone ?? zone.nom} : ` : ""}${actifs} appareils de la ville sur ${total} fonctionnent. Les autres sont en panne ou en réparation.`,
         ...(zone ? [] : parc.map((x) => `${x.arrondissement} : ${x.actifs} sur ${x.total}.`)),
         v?.nb_interventions ? `Ce mois-ci, ${v.nb_interventions} ${v.nb_interventions > 1 ? "visites ont été faites" : "visite a été faite"} pour éviter une panne. La ville espère économiser ${entier(v.economie_tnd)} dinars.`
           : "Pas encore de visite pour éviter une panne ce mois-ci.",
@@ -326,7 +346,7 @@ export function repondre(q: Demande, { d, tous, groupe: choisi, bus }: Contexte)
         "Dans un quartier sans appareil, nous disons : pas mesuré.",
       ] };
       const [, phrase, aussi] = ABSENCES[q.absence];
-      const suite = aussi && aussi !== "urgence" ? repondre({ ...q, sujet: aussi, absence: undefined }, { d, tous, groupe: choisi, bus }) : null;
+      const suite = aussi && aussi !== "urgence" ? repondre({ ...q, sujet: aussi, absence: undefined }, { d, tous, groupe: choisi, mien, bus }) : null;
       // Une allergie citée avec la foule appelle aussi le conseil pour les personnes fragiles.
       return { ...suite, phrases: [phrase, ...(suite?.phrases ?? [])], aussi: q.groupe && aussi !== "fragile" ? "fragile" : aussi === "urgence" ? "urgence" : suite?.aussi };
     }

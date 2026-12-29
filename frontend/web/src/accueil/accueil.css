@@ -46,10 +46,11 @@
 .accueil .sur-la-carte { display: flex; flex-direction: column; padding-top: 26px; }
 .accueil .sur-la-carte h2, .accueil .sur-la-carte p { padding: 0 clamp(18px, 4vw, 40px); }
 .accueil h2 { font-size: 1.6rem; }
-.accueil .carte-simple { position: relative; height: clamp(380px, 62svh, 560px); margin-top: 14px; overflow: hidden; background: var(--terre); }
+.accueil .carte-simple { position: relative; height: clamp(430px, 66svh, 580px); margin-top: 14px; overflow: hidden; background: var(--terre); }
 .accueil .carte-simple canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .accueil .point { position: absolute; z-index: 1; display: grid; justify-items: center; gap: 3px; width: 92px; margin: -28px 0 0 -46px; padding: 0; border: 0; }
-.accueil .point > span { max-width: 124px; padding: 2px 9px; font-size: min(1.02rem, 21px); font-weight: 640; line-height: 1.25; color: var(--encre); background: var(--page); border-radius: 5px; white-space: nowrap; }
+.accueil .point > span { max-width: 124px; padding: 2px 9px; text-align: center; text-wrap: balance; font-size: min(1.02rem, 21px); font-weight: 640; line-height: 1.15; color: var(--encre); background: var(--page); border-radius: 5px; }
+.accueil .point.cote > span { position: absolute; left: 76px; top: 10px; width: max-content; }
 .accueil .point .visage { width: 56px; }
 .accueil .point .visage circle { stroke: var(--page); }
 .accueil .point.n1 .visage circle { stroke: var(--sur-n); }
@@ -98,7 +99,8 @@
   .accueil .haut { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .accueil .haut .reponse { display: flex; flex-direction: column; justify-content: center; }
   .accueil .haut .choix { max-width: 460px; width: 100%; }
-  .accueil .haut .carte-simple { flex: 1; min-height: 520px; }
+  .accueil .haut .sur-la-carte { position: sticky; top: 0; align-self: start; }
+  .accueil .haut .carte-simple { height: max(400px, calc(100svh - 330px)); }
   .accueil .reponse h1 { font-size: clamp(3rem, 4.8vw, 4.8rem); }
   .accueil .questions { max-width: 860px; margin: 0 auto; }
   .accueil > footer { grid-template-columns: auto auto auto 1fr; align-items: center; gap: 20px; }
@@ -167,4 +169,20 @@ html:has(.raccourcis) { scroll-behavior: smooth; }
 @media (max-height: 430px) {
   .accueil .raccourcis a { display: flex; align-items: center; justify-content: center; gap: 8px; }
   .accueil { padding-bottom: 46px; }
+}
+
+/* 24 quartiers à choisir, rangés par arrondissement. */
+.accueil .reponse .choix { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.4rem), 1fr)); gap: 8px; margin-top: 8px; max-width: none; }
+.accueil .reponse .choix .gros { min-height: 60px; height: 100%; padding: 6px 10px; gap: 10px; font-size: 1.05rem; }
+.accueil .reponse .choix .visage { width: 34px; }
+.accueil .reponse .groupe { margin-top: 20px; font-size: 1.1rem; font-weight: 500; }
+.accueil .reponse > .situer { margin-top: 16px; }
+.accueil .point .visage { width: 46px; }
+.accueil .point .valeur { width: 50px; height: 50px; }
+.accueil .reculer { position: absolute; z-index: 2; left: 10px; top: 10px; min-height: 50px; padding: 0 16px; font-weight: 640; color: #0b2a35; background: var(--choix); border: 2px solid #0b2a35; }
+@media (max-width: 400px) {
+  .accueil .point .visage { width: 40px; }
+  .accueil .point .valeur { width: 44px; height: 44px; }
+  .accueil .point > span { padding: 2px 6px; font-size: min(0.92rem, 19px); }
+  .accueil .point.cote > span { left: 71px; top: 8px; }
 }

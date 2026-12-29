@@ -1,19 +1,23 @@
 import { projeter } from "../carte/projection";
-import type { Heure, Infos, Mesure, Vehicule } from "../types";
+import type { Heure, Infos, Vehicule } from "../types";
 
 /**
  * Quatre mots pour la moyenne de PM2.5 sur 24 h. Bornes : valeur guide de l'OMS (15 µg/m³) puis
  * deux de ses cibles intermédiaires journalières (25 et 50), lignes directrices de 2021.
  */
 export type Niveau = 0 | 1 | 2 | 3;
-export const niveau = (pm25: number): Niveau => (pm25 <= 15 ? 0 : pm25 <= 25 ? 1 : pm25 <= 50 ? 2 : 3);
+export const niveau = (pm25: number): Niveau => {
+  const v = Math.round(pm25 * 10) / 10; // le chiffre affiché au tableau de bord : les deux pages disent la même chose
+  return v <= 15 ? 0 : v <= 25 ? 1 : v <= 50 ? 2 : 3;
+};
 
 export interface Quartier {
   nom: string;
   pm25: number | null;
   /** Calculé d'après les voisins : aucun appareil ne l'a mesuré. */
   estime: boolean;
-  appareils: number;
+  /** Arrondissement d'un quartier ; null si c'en est un. */
+  zone: string | null;
   longitude: number | null;
   latitude: number | null;
   /** Absents (null) quand aucun appareil récent ne les mesure : « pas mesuré », jamais zéro. */
@@ -25,35 +29,62 @@ export interface Quartier {
 
 export const MOT_AIR = ["bon", "moyen", "mauvais", "très mauvais"] as const;
 
-const centre = (l: Pick<Mesure, "longitude" | "latitude">[]) => ({
+const centre = (l: Lieu[]) => ({
   longitude: l.reduce((s, c) => s + c.longitude, 0) / l.length,
   latitude: l.reduce((s, c) => s + c.latitude, 0) / l.length,
 });
 
+const RIEN = { chaleur: null, voitures: null, pietons: null, poubelles: null };
+
+/** Les quartiers que l'habitant connaît. Sans sql/11, il ne reste que les arrondissements et l'air. */
 export function quartiers(d: Infos): Quartier[] {
-  return d.sources.dispo.lignes.map(({ arrondissement: nom }) => {
-    const siens = d.sources.carte.lignes.filter((c) => c.arrondissement === nom);
-    const zone = d.sources.zones.lignes.find((z) => z.arrondissement === nom);
-    const e = d.pilotage?.estimation.lignes.find((x) => x.arrondissement === nom);
-    const du = <L extends { arrondissement: string }>(lignes: L[] | undefined) => lignes?.find((x) => x.arrondissement === nom);
-    const [ch, de] = [du(d.vie?.chaleur.lignes), du(d.vie?.dechets.lignes)];
+  const v = d.vie;
+  if (!v) return zones(d, []);
+  return v.secteurs.lignes.map(({ secteur: nom, arrondissement: zone, latitude, longitude }) => {
+    const du = <L extends { secteur: string }>(lignes: L[]) => lignes.find((x) => x.secteur === nom);
     const passages = (code: string) => {
-      const p = d.vie?.passages.lignes.find((x) => x.arrondissement === nom && x.code_grandeur === code);
+      const p = v.passages.lignes.find((x) => x.secteur === nom && x.code_grandeur === code);
       return p ? { parHeure: p.par_heure, pointe: p.heure_pointe } : null;
     };
-    const place = du(d.vie?.quartiers.lignes) ?? (siens.length ? centre(siens) : e);
-    const mesure = zone && siens.length > 0;
+    const [air, ch] = [du(v.air.lignes), du(v.chaleur.lignes)];
     return {
-      nom,
-      pm25: mesure ? zone.pm25_moyen : e?.pm25_estime ?? null,
-      estime: !mesure,
-      appareils: siens.length,
-      longitude: place?.longitude ?? null,
-      latitude: place?.latitude ?? null,
+      nom, zone, latitude, longitude,
+      pm25: air?.pm25 ?? null,
+      estime: air?.estime ?? false,
       chaleur: ch ? { maintenant: ch.temperature, maximum: ch.maximum_24h } : null,
       voitures: passages("DEBIT"),
       pietons: passages("PIETONS"),
-      poubelles: de?.remplissage_pct ?? null,
+      poubelles: du(v.dechets.lignes)?.remplissage_pct ?? null,
+    };
+  });
+}
+
+/** Les arrondissements, vus de loin : la moyenne de leurs quartiers mesurés. */
+export function zones(d: Infos, secteurs: Quartier[]): Quartier[] {
+  return d.sources.dispo.lignes.map(({ arrondissement: nom }) => {
+    const siens = secteurs.filter((s) => s.zone === nom);
+    const sondes = d.sources.carte.lignes.filter((c) => c.arrondissement === nom);
+    const mesure = d.sources.zones.lignes.find((z) => z.arrondissement === nom);
+    const e = d.pilotage?.estimation.lignes.find((x) => x.arrondissement === nom);
+    const place = siens.length ? centre(siens as Lieu[]) : sondes.length ? centre(sondes) : e;
+    const moyenne = <T,>(lire: (s: Quartier) => T | null, faire: (l: T[]) => T) => {
+      const l = siens.flatMap((s) => lire(s) ?? []) as T[];
+      return l.length ? faire(l) : null;
+    };
+    const moy = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
+    const passages = (l: { parHeure: number; pointe: number }[]) => ({
+      parHeure: moy(l.map((x) => x.parHeure)), pointe: [...l].sort((a, b) => b.parHeure - a.parHeure)[0]!.pointe,
+    });
+    return {
+      ...RIEN, nom, zone: null,
+      pm25: mesure?.pm25_moyen ?? e?.pm25_estime ?? null,
+      estime: !mesure,
+      longitude: place?.longitude ?? null,
+      latitude: place?.latitude ?? null,
+      chaleur: moyenne((s) => s.chaleur, (l) => ({ maintenant: moy(l.map((x) => x.maintenant)), maximum: Math.max(...l.map((x) => x.maximum)) })),
+      voitures: moyenne((s) => s.voitures, passages),
+      pietons: moyenne((s) => s.pietons, passages),
+      poubelles: moyenne((s) => s.poubelles, moy),
     };
   });
 }

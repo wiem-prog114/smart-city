@@ -1,4 +1,4 @@
-# Extension du modèle (17 relations)
+# Extension du modèle (18 relations)
 
 Le modèle de base ([Q1–Q2](q1_q2.md), [Q3–Q8](q3_q8.md)) répond au sujet avec 15 relations. En cherchant à le mettre en défaut, on a trouvé deux faits réels qu'il ne savait pas représenter. L'extension les ajoute sans modifier les relations existantes ni les six vues du contrat.
 
@@ -38,7 +38,7 @@ La clé de `historique_statut` est **temporelle** : `PRIMARY KEY (uuid_capteur, 
 
 `compatibilite` n'a aucune DF non triviale. `historique_statut` a une seule DF minimale, `(uuid_capteur, periode) → statut`. Les deux relations sont en FNBC.
 
-Le script [verifier_normalisation.py](verifier_normalisation.py) ne suppose rien de ces conclusions : il part des DF déclarées et **calcule** clés candidates, minimalité et forme normale des 17 relations.
+Le script [verifier_normalisation.py](verifier_normalisation.py) ne suppose rien de ces conclusions : il part des DF déclarées et **calcule** clés candidates, minimalité et forme normale des 18 relations.
 
 ```sh
 python docs/theorie/verifier_normalisation.py                        # théorie seule
@@ -122,8 +122,16 @@ L'agrégat garde la somme et l'effectif, pas la moyenne : une moyenne de moyenne
 
 La page d'accueil répond à des questions simples : où l'air est-il pollué, où fait-il chaud, où y a-t-il du monde ? Il manquait la température et les passants.
 
-**Aucune table n'est ajoutée.** `TEMP` et `PIETONS` sont deux lignes de `grandeur`, et deux lignes de `compatibilite` les rattachent aux sondes d'air et aux compteurs de trafic. C'est l'intérêt d'avoir séparé `grandeur` de `mesure` : une colonne par grandeur aurait demandé de modifier la table et tous ses utilisateurs. Les dépendances fonctionnelles ne changent pas, donc les formes normales non plus.
+**La température et les passants n'ajoutent aucune table.** `TEMP` et `PIETONS` sont deux lignes de `grandeur`, et deux lignes de `compatibilite` les rattachent aux sondes d'air et aux compteurs de trafic. C'est l'intérêt d'avoir séparé `grandeur` de `mesure` : une colonne par grandeur aurait demandé de modifier la table et tous ses utilisateurs. Les dépendances fonctionnelles ne changent pas, donc les formes normales non plus.
 
-Le schéma `vie` contient neuf vues, lisibles par `smartcity_lecture`. Une zone sans relevé récent n'y a pas de ligne : ainsi l'absence de mesure ne devient jamais un zéro. `v_consultations` ne donne que des nombres de participants.
+**Une table est ajoutée : `secteur`**, les 24 vrais quartiers du Grand Sousse.
 
-Limites : les valeurs sont inventées ([hypothèses](../hypotheses.md#page-des-habitants)), et Sousse Nord n'a ni température ni compteur en service. Le pollen, la fumée de cigarette et le bruit ne sont pas mesurés ; ils demanderaient de vrais capteurs, pas seulement des lignes de plus.
+| Relation | Attributs (identifiant souligné) | Clé étrangère |
+|---|---|---|
+| `secteur` | <ins>code_secteur</ins>, nom, #code_arrondissement, latitude, longitude | `#code_arrondissement` → `arrondissement` |
+
+`code_secteur` et `nom` sont deux clés candidates, et toute DF part de l'une d'elles : la relation est en FNBC. Le quartier d'un capteur n'est **pas** stocké dans `capteur` : `vie.v_capteurs` le déduit, c'est le plus proche dans l'arrondissement déclaré. Le stocker aurait ajouté `uuid_capteur → code_secteur → code_arrondissement`, une dépendance transitive qui aurait fait perdre la 3FN à `capteur`.
+
+Le schéma `vie` contient onze vues, lisibles par `smartcity_lecture`. Une zone sans relevé récent n'y a pas de ligne : ainsi l'absence de mesure ne devient jamais un zéro. `v_consultations` ne donne que des nombres de participants.
+
+Limites : les valeurs sont inventées ([hypothèses](../hypotheses.md#page-des-habitants)), et Khezama n'a de mesure d'air et de température qu'après l'installation de deux sondes par l'ETL. Le pollen, la fumée de cigarette et le bruit ne sont pas mesurés ; ils demanderaient de vrais capteurs, pas seulement des lignes de plus.

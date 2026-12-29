@@ -152,8 +152,8 @@ try {
 INSERT INTO capteur
 SELECT s.uuid_capteur::uuid, modele.type, s.latitude, s.longitude, 'actif', current_date - 2,
        modele.id_proprietaire, 'SNO'
-FROM (VALUES ('00000000-0000-4000-8000-000000000041', 35.8590, 10.6045),
-             ('00000000-0000-4000-8000-000000000042', 35.8562, 10.6025)) AS s(uuid_capteur, latitude, longitude)
+FROM (VALUES ('00000000-0000-4000-8000-000000000041', 35.8528, 10.6116),
+             ('00000000-0000-4000-8000-000000000042', 35.8442, 10.6068)) AS s(uuid_capteur, latitude, longitude)
 CROSS JOIN (SELECT type, id_proprietaire FROM capteur
             WHERE uuid_capteur = '00000000-0000-4000-8000-000000000001') AS modele
 ON CONFLICT (uuid_capteur) DO NOTHING
