@@ -11,12 +11,13 @@
    4. sauf -SansTests : sql/tests.sql, sql/tests_role.sql, puis pytest de etl/
       et de frontend/. Ces tests passent AVANT l'ETL : ils supposent le parc de
       Q9 intact (40 capteurs, Sousse Nord sans relevé) ;
+   4 bis. ajoute l'extension (sql/09, sql/10) et la teste ;
    5. installe deux sondes d'air à Sousse Nord (le parc de Q9 n'en a aucune,
       et l'ETL refuse un PM2.5 venant d'un autre type de capteur) ;
    6. génère etl/entree/releves_nord_demo.csv (PM2.5 des dernières 24 h), lance
       l'ETL (charger puis rapport) et affiche les relevés chargés et rejetés,
       Sousse Nord sur la carte avant et après, et le chemin du rapport HTML ;
-   7. sauf -SansApp : streamlit sur http://localhost:8501, connecté en
+   7. sauf -SansApp : tableau de bord sur http://localhost:8501, connecté en
       smartcity_lecture (Ctrl+C pour arrêter).
 
   Rejouable : chaque lancement repart d'une base neuve.
@@ -133,6 +134,12 @@ try {
         try { Invoke-Natif "pytest frontend/ en échec" $Python @('-m', 'pytest', '-q') } finally { Pop-Location }
     }
 
+    Write-Etape "4 bis. Extension : règles avancées et analyses (après les tests, qui supposent la base sans elle)"
+    Invoke-Psql $Admin $Base @('-f', 'sql/09_regles_avancees.sql', '-f', 'sql/10_analyses_avancees.sql') "Chargement de l'extension interrompu"
+    if (-not $SansTests) {
+        Invoke-Psql $Admin $Base @('-f', 'sql/tests_extension.sql') "sql/tests_extension.sql en échec"
+    }
+
     Write-Etape "5. Installation de deux sondes d'air à Sousse Nord"
     # Type et propriétaire recopiés d'une sonde d'air existante (site 1 de Médina).
     $sondes = @"
@@ -196,7 +203,13 @@ ON CONFLICT (uuid_capteur) DO NOTHING
         # Fermer l'application (Ctrl+C) est la fin normale : son code de sortie
         # n'est pas une erreur de la démo, qui est déjà construite.
         $ErrorActionPreference = 'Continue'
-        & $Python -m streamlit run (Join-Path $Racine 'frontend\app.py') --server.address localhost
+        # Valable avant et après le passage de frontend/ de Streamlit à React (branche design).
+        $App = Join-Path $Racine 'frontend\app.py'
+        if (Select-String -Path $App -Pattern '^\s*import streamlit' -Quiet) {
+            & $Python -m streamlit run $App --server.address localhost
+        } else {
+            & $Python $App
+        }
         $ErrorActionPreference = 'Stop'
         Write-Host "Tableau de bord arrêté."
     }

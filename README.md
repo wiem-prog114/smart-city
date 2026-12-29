@@ -113,6 +113,7 @@ schtasks /Create /TN "SmartCity\ETL-rapport" /SC DAILY /ST 07:00 /TR "\"%USERPRO
 - `sql/` : schéma, contraintes, données de démonstration, vues, requêtes, index, analyses et tests PostgreSQL.
 - `etl/` : ETL Python (Q11) qui charge les relevés CSV dans la base de démo `smart_city_demo`, produit le rapport quotidien de qualité de l’air et sa planification, avec un générateur de relevés de démo ; voir [ETL et rapport quotidien](#etl-et-rapport-quotidien-q11).
 - `frontend/` : tableau de bord Streamlit (Q10), en lecture seule (rôle `smartcity_lecture`) sur les six vues et les analyses de `sql/07_analyses.sql` ; voir [frontend/README.md](frontend/README.md).
+- [Extension du modèle](docs/theorie/extension.md) : `sql/09_regles_avancees.sql` (règles et historique des statuts), `sql/10_analyses_avancees.sql` (schéma `pilotage`), `sql/tests_extension.sql`, `sql/bench_volume.sql` et `docs/theorie/verifier_normalisation.py`. Elle s’installe après `tests.sql` et `tests_role.sql`, qui supposent la base sans extension.
 - `lancer.ps1` : la démo complète en une commande ; voir [Démarrage rapide](#démarrage-rapide).
 
 La base utilise des noms en minuscules sans accents. **Décision d’outillage :** le back-end livré est la base PostgreSQL (18) et ses six vues, qui forment l’interface du tableau de bord. Le front-end s’y connecte en lecture seule ; son framework relève d’Amal et ne modifie pas la base tant que le [contrat des vues](docs/contrat_vues.md) est respecté.
