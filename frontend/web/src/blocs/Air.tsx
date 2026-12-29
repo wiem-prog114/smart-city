@@ -1,0 +1,93 @@
+import { Carte } from "../carte/Carte";
+import { niveauPm } from "../carte/rendu";
+import { decimal, pm25, REPERE_OMS } from "../format";
+import type { Tableau } from "../types";
+import { BoutonPreuves, type Prouver, Vide } from "./Bloc";
+
+interface Props {
+  d: Tableau;
+  choix: string | null;
+  choisir: (zone: string | null) => void;
+  prouver: Prouver;
+  theme: string;
+}
+
+/** « soit 2,2 fois le repère », « sous le repère »… */
+function face(valeur: number) {
+  const rapport = valeur / REPERE_OMS;
+  if (rapport < 0.95) return `sous le repère OMS de ${REPERE_OMS}\u00a0µg/m³`;
+  if (rapport < 1.05) return `au niveau du repère OMS de ${REPERE_OMS}\u00a0µg/m³`;
+  return `soit ${decimal(rapport)}\u00a0fois le repère OMS de ${REPERE_OMS}\u00a0µg/m³`;
+}
+
+export function Air({ d, choix, choisir, prouver, theme }: Props) {
+  const zones = d.sources.zones.lignes;
+  const mesures = d.sources.carte.lignes;
+  const pire = zones[0];
+  const zone = choix ? zones.find((z) => z.arrondissement === choix) : pire;
+  const sansMesure = d.sources.dispo.lignes.filter(
+    (a) => !zones.some((z) => z.arrondissement === a.arrondissement),
+  );
+  const echelle = Math.max(REPERE_OMS * 1.3, pire?.pm25_moyen ?? 0);
+
+  let titre: string;
+  if (!pire) titre = "L'air de Sousse n'a pas été mesuré depuis 24 h";
+  else if (!zone) titre = `${choix} n'a pas de mesure récente`;
+  else if (choix) titre = `${choix} respire ${pm25(zone.pm25_moyen)}`;
+  else titre = `${pire.arrondissement} respire l'air le plus chargé`;
+
+  return (
+    <section id="air" className="air">
+      <Carte mesures={mesures} zones={zones} choix={choix} choisir={choisir} theme={theme} />
+      <div className="large">
+        <h1>{titre.replace("Sousse ", "Sousse\u00a0")}</h1>
+        {zone && (
+          <p className="constat">
+            {choix ? "C'est sa moyenne de PM2.5 sur 24 h" : `${pm25(zone.pm25_moyen)} de PM2.5 en moyenne sur 24 h`},{" "}
+            {face(zone.pm25_moyen)}.
+          </p>
+        )}
+        {pire && !zone && (
+          <p className="constat">Aucun relevé de PM2.5 dans les dernières 24 h : il n'apparaît donc pas sur la carte.</p>
+        )}
+
+        <h2>Zones les plus polluées (24 h)</h2>
+        {zones.length === 0 ? (
+          <Vide>{d.messages.sans_pm25}</Vide>
+        ) : (
+          <>
+            <ol className="zones" style={{ "--oms": `${(100 * REPERE_OMS) / echelle}%` } as React.CSSProperties}>
+              {zones.map((z) => (
+                <li key={z.arrondissement}>
+                  <button
+                    aria-pressed={choix === z.arrondissement}
+                    onClick={() => choisir(choix === z.arrondissement ? null : z.arrondissement)}
+                  >
+                    <span className="nom">{z.arrondissement}</span>
+                    <span className="valeur">{decimal(z.pm25_moyen)}</span>
+                    <span className="piste">
+                      <span
+                        className="barre"
+                        style={{
+                          width: `${(100 * z.pm25_moyen) / echelle}%`,
+                          background: `var(--pm-${niveauPm(z.pm25_moyen)})`,
+                        }}
+                      />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <p className="note">
+              En µg/m³. Le trait marque le repère journalier de l'OMS (2021), {REPERE_OMS} µg/m³ ; ce n'est pas un seuil
+              réglementaire.
+              {sansMesure.length > 0 &&
+                ` Sans mesure sur 24 h, donc absents : ${sansMesure.map((a) => a.arrondissement).join(", ")}.`}
+            </p>
+          </>
+        )}
+        <BoutonPreuves titre="pollution PM2.5" sources={["zones", "carte"]} prouver={prouver} />
+      </div>
+    </section>
+  );
+}

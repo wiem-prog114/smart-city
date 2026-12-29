@@ -1,6 +1,12 @@
-# Tableau de bord (Q10) — première version
+# Tableau de bord (Q10)
 
-Application Streamlit en **lecture seule** sur la base de Q9. C'est une base de travail simple, qu'Amal reprendra pour le design. Elle lit uniquement les six vues du [contrat](../docs/contrat_vues.md) et les trois requêtes de [`sql/07_analyses.sql`](../sql/07_analyses.sql), lues directement dans ce fichier. La session PostgreSQL est ouverte en `default_transaction_read_only`.
+Interface **React** (TypeScript, Vite) en **lecture seule** sur la base de Q9. Elle remplace la première version Streamlit.
+
+```text
+PostgreSQL ── db.py ── app.py (FastAPI) ── /api/tableau ── web/ (React)
+```
+
+`db.py` n'a pas changé : lui seul contient des requêtes. Il lit les six vues du [contrat](../docs/contrat_vues.md) et les trois requêtes de [`sql/07_analyses.sql`](../sql/07_analyses.sql), lues directement dans ce fichier, dans une session `default_transaction_read_only`. `app.py` transforme ses résultats en JSON et sert l'interface compilée.
 
 ## Installation
 
@@ -11,6 +17,8 @@ python -m venv frontend\.venv
 .\frontend\.venv\Scripts\Activate.ps1
 pip install -r frontend\requirements.txt
 ```
+
+Node n'est **pas** nécessaire pour lancer l'application : l'interface compilée (`web/dist`) est dans le dépôt. Il ne sert qu'à la modifier (voir [Modifier l'interface](#modifier-linterface)).
 
 ## Configuration
 
@@ -43,48 +51,68 @@ Ajoutez ensuite la ligne `localhost:5433:*:smartcity_lecture:MOT_DE_PASSE` à `%
 ## Lancement
 
 ```powershell
-streamlit run frontend/app.py
+python frontend/app.py
 ```
 
-L'application s'ouvre sur <http://localhost:8501>. Les données sont mises en cache pendant 60 s. Le bouton **Actualiser** relit la base immédiatement, et l'heure du dernier chargement est affichée en heure de Tunis.
+L'application s'ouvre sur <http://localhost:8501> (autre port : `$env:PORT = '8600'`). Elle n'écoute que sur le poste local. Elle fonctionne **sans Internet** : polices et fond de carte sont dans le dépôt. Les données sont mises en cache pendant 60 s. Le bouton **Actualiser** relit la base immédiatement, et l'heure du dernier chargement est affichée en heure de Tunis, en bas de page.
 
 ## Fraîcheur des données
 
 Les données de démonstration de `sql/03_data.sql` sont **datées au moment du chargement** (relevés PM2.5 sur les heures qui précèdent `now()`), alors que les vues ne retiennent que les mesures des dernières 24 h. Une base chargée la veille n'a donc presque plus de relevés récents. L'application ne comble pas ce vide. Elle affiche les états vides tels quels :
 
-- carte et zones les plus polluées sans données : « Aucune mesure PM2.5 dans les dernières 24 h… », pas de carte vide ; l'indicateur « zone la plus polluée » affiche « — » ;
-- arrondissement filtré sans mesure (par exemple Sousse Nord, équipé mais sans relevé avant l'ETL de démo) : « Aucune mesure récente pour cet arrondissement » ;
+- carte et zones les plus polluées sans données : « Aucune mesure PM2.5 dans les dernières 24 h… », aucun point sur la carte ; l'indicateur « zone la plus polluée » affiche « — » ;
+- arrondissement filtré sans mesure (par exemple Sousse Nord, équipé mais sans relevé avant l'ETL de démo) : « Sousse Nord n'a pas de mesure récente » ;
 - tableau ou analyse sans ligne : un message explicite à la place du tableau ;
-- `v_predictif_mois` à (0, 0) : ce n'est pas un état vide, les indicateurs affichent 0 et 0.000 TND.
+- `v_predictif_mois` à (0, 0) : ce n'est pas un état vide, les indicateurs affichent 0 et 0 TND.
 
-Pour retrouver des données fraîches, relancez [`lancer.ps1`](../README.md#démarrage-rapide) depuis la racine du dépôt. Le script reconstruit `smart_city_demo`, la contrôle, charge par l'ETL des relevés PM2.5 récents de Sousse Nord, puis ouvre l'application en `smartcity_lecture` :
+Pour retrouver des données fraîches, relancez [`lancer.ps1`](../README.md#démarrage-rapide) depuis la racine du dépôt. Le script reconstruit `smart_city_demo`, la contrôle, charge par l'ETL des relevés PM2.5 récents de Sousse Nord, puis ouvre l'application en `smartcity_lecture`. Tant que sa dernière étape lance encore `streamlit`, utilisez `-SansApp`, puis `python frontend/app.py` :
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\lancer.ps1
+powershell -ExecutionPolicy Bypass -File .\lancer.ps1 -SansApp
 ```
 
-Le tableau de bord et l'ETL (Q11) lisent la même base. Les relevés chargés par l'ETL apparaissent donc sur la carte, après **Actualiser** ou au plus tard 60 s plus tard. Pendant la démo, Sousse Nord est d'abord absent de la carte, puis il apparaît une fois l'ETL passé.
+Le tableau de bord et l'ETL (Q11) lisent la même base. Les relevés chargés par l'ETL apparaissent donc sur la carte, après **Actualiser** (ou un rechargement de la page, au plus tard 60 s après). Pendant la démo, Sousse Nord est d'abord absent de la carte, puis il apparaît une fois l'ETL passé.
 
 ## Les 5 questions métier couvertes
 
-Chaque question de [`sql/05_queries.sql`](../sql/05_queries.sql) correspond à un bloc de l'onglet « Tableau de bord ».
+Chaque question de [`sql/05_queries.sql`](../sql/05_queries.sql) correspond à un bloc de la page.
 
 | # | Question | Vue | Affichage |
 |---|---|---|---|
-| 1 | Zones les plus polluées (PM2.5, 24 h) | `v_zones_polluees`, `v_carte_pollution` | Barres triées avec le repère OMS de 15 µg/m³ ; carte thermique centrée sur Sousse, avec un marqueur par capteur (infobulle : arrondissement et µg/m³ à 1 décimale) ; indicateur « zone la plus polluée » |
-| 2 | Disponibilité par arrondissement | `v_disponibilite` | Tableau (un taux `NULL` s'affiche « — », pas 0 %) ; indicateur de disponibilité globale = Σ actifs / Σ total |
-| 3 | Citoyens les plus engagés | `v_citoyens_engages` | Tableau du top 10, dans l'ordre de la vue |
+| 1 | Zones les plus polluées (PM2.5, 24 h) | `v_zones_polluees`, `v_carte_pollution` | Carte de Sousse où chaque capteur sème un grain par 0,1 µg/m³ ; classement avec le repère OMS de 15 µg/m³ ; un clic sur une zone montre ses capteurs un par un ; indicateur « zone la plus polluée » |
+| 2 | Disponibilité par arrondissement | `v_disponibilite` | Un point par capteur, plein s'il est actif (un taux `NULL` s'affiche « — », pas 0 %) ; indicateur de disponibilité globale = Σ actifs / Σ total |
+| 3 | Citoyens les plus engagés | `v_citoyens_engages` | Classement du top 10, dans l'ordre de la vue |
 | 4 | Maintenance prédictive du mois | `v_predictif_mois` | Indicateurs : nombre d'interventions et économie **estimée** en TND |
-| 5 | Trajets qui économisent le plus de CO2 | `v_trajets_co2` | Tableau du top 10 (kg CO2), trajets déjà partis uniquement |
+| 5 | Trajets qui économisent le plus de CO2 | `v_trajets_co2` | Top 10 (kg de CO₂) : la longueur du trait suit l'économie ; trajets déjà partis uniquement |
 
-L'onglet « Analyses » présente les trois requêtes de `07_analyses.sql` :
+La page présente aussi les trois requêtes de `07_analyses.sql` :
 - le profil horaire de PM2.5 sur 7 jours ;
 - les capteurs actifs sans relevé depuis 24 h, avec la durée de silence en heures et minutes ;
 - le coût comparé à l'économie estimée, mois par mois.
 
-Le filtre par arrondissement s'applique à la carte, au tableau de disponibilité et aux capteurs muets. Les indicateurs du bandeau restent calculés sur toute la ville.
+Le filtre par arrondissement s'applique à la carte, à la disponibilité et aux capteurs muets. Il est gardé dans l'adresse (`?zone=Sousse+Nord`). Les indicateurs du bandeau restent calculés sur toute la ville.
 
-Les valeurs ne sont arrondies qu'à l'affichage. Seule exception : les arrondis déjà écrits dans `07_analyses.sql`, que l'application exécute tels quels.
+Sous chaque bloc, **Données et SQL** ouvre la preuve du chiffre : la vue lue, sa règle de calcul, la requête réellement exécutée par `db.py`, sa durée et toutes les lignes.
+
+Les valeurs ne sont arrondies qu'à l'affichage (`web/src/format.ts`). Seule exception : les arrondis déjà écrits dans `07_analyses.sql`, que l'application exécute tels quels.
+
+## Fond de carte
+
+`web/public/carte/sousse.json` contient le trait de côte, les rues, les oueds et le rail réels de Sousse. Source : [Overture Maps](https://overturemaps.org), objets © les contributeurs d'OpenStreetMap, licence ODbL (mention affichée sur la carte). Il ne contient **aucune donnée du projet** et ne définit aucune limite d'arrondissement. `web/outils/fond_de_carte.py` le reconstruit.
+
+L'étalement des grains autour d'un capteur est illustratif, et la légende le dit : seul leur nombre est une mesure.
+
+## Modifier l'interface
+
+Avec Node 22 ou plus récent, et `python frontend/app.py` lancé à côté :
+
+```powershell
+cd frontend\web
+npm ci
+npm run dev      # http://localhost:5173, rechargé à chaque enregistrement
+npm test         # tests de l'interface, sans base
+npm run build    # met à jour web/dist : à commiter avec les sources
+```
 
 ## Tests
 
@@ -94,15 +122,16 @@ python -m pytest
 ```
 
 - `tests/test_contrat.py` vérifie, via `information_schema.columns`, que chaque vue expose exactement les colonnes du contrat, dans l'ordre.
-- `tests/test_db.py` vérifie, **sans base**, les formats (taux `NULL` et taux global sans capteur → « — », TND), les messages d'état vide, la valeur (0, 0) de `v_predictif_mois` et le découpage de `07_analyses.sql` en exactement 3 requêtes. **Avec la base**, il vérifie la lecture des neuf sources, la ligne unique de `v_predictif_mois`, et qu'une écriture (`UPDATE`, `DELETE`, table temporaire, transaction explicite) via la connexion de `db.py` est refusée, sans modification de la base.
-- `tests/test_app.py` exécute `app.py` avec le moteur de test de Streamlit (`streamlit.testing`). **Sans base**, il couvre les états vides et le message d'une base injoignable. **Avec la base**, il vérifie chaque bloc, le filtre par arrondissement, le bouton « Actualiser » (qui vide le cache) et l'heure de Tunis.
+- `tests/test_db.py` vérifie, **sans base**, les fonctions de `db.py` et le découpage de `07_analyses.sql` en exactement 3 requêtes. **Avec la base**, il vérifie la lecture des neuf sources et qu'une écriture est refusée, sans modification de la base.
+- `tests/test_app.py` vérifie le serveur. **Sans base** : états vides, base injoignable, conversion en JSON, interface servie. **Avec la base** : les neuf sources et leur SQL, Sousse Nord absent tant qu'il n'a pas de relevé, le cache et « Actualiser », l'heure de Tunis.
+- `web/src/tests/` (`npm test`) vérifie l'affichage, **sans base** : indicateurs, titres, filtre, états vides, « — » pour un taux `NULL`, message d'erreur, volet « Données et SQL ».
 
-Les tests qui ont besoin de la base sont ignorés, avec le motif, si elle est injoignable. Pour viser un autre serveur : `$env:PGPORT = '5440'` avant `python -m pytest`.
+Les tests qui ont besoin de la base sont ignorés, avec le motif, si elle est injoignable. Ils supposent une base neuve, avant l'ETL. Pour viser un autre serveur : `$env:PGPORT = '5440'` avant `python -m pytest`.
 
 ## Fichiers
 
-- `app.py` : l'interface.
-- `db.py` : la connexion, une fonction par source, les formats d'affichage et les messages d'état vide.
-- `requirements.txt` : les versions épinglées.
-- `.env.example` : le modèle de configuration, sans mot de passe.
-- `pytest.ini`, `tests/` : les tests.
+- `db.py` : la connexion, une fonction par source et les messages d'état vide.
+- `app.py` : le serveur (API en lecture seule et fichiers de l'interface).
+- `web/src/` : l'interface. `App.tsx` assemble la page, `blocs/` contient un fichier par thème, `carte/` la carte, `sources.ts` les règles et colonnes du volet « Données et SQL », `styles.css` les couleurs et la mise en page.
+- `web/dist/` : l'interface compilée. Ne pas la modifier à la main.
+- `requirements.txt` : les versions épinglées. `.env.example` : le modèle de configuration, sans mot de passe.

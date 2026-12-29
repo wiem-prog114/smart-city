@@ -1,0 +1,56 @@
+/** Formats d'affichage. Les données ne sont jamais arrondies ailleurs qu'ici. */
+
+/** Valeur absente (NULL, aucun résultat), jamais confondue avec 0. */
+export const VIDE = "—";
+
+/** Repère journalier de l'OMS (2021) pour les PM2.5, en µg/m³. Pas un seuil réglementaire. */
+export const REPERE_OMS = 15;
+
+type Nombre = number | null | undefined;
+
+const nombre = (valeur: Nombre, min: number, max: number) =>
+  valeur == null || Number.isNaN(valeur)
+    ? VIDE
+    : valeur.toLocaleString("fr-FR", { minimumFractionDigits: min, maximumFractionDigits: max });
+
+export const entier = (v: Nombre) => nombre(v, 0, 0);
+export const decimal = (v: Nombre) => nombre(v, 1, 1);
+
+const avecUnite = (texte: string, unite: string) => (texte === VIDE ? VIDE : `${texte}\u00a0${unite}`);
+
+export const pm25 = (v: Nombre) => avecUnite(decimal(v), "µg/m³");
+export const kgCo2 = (v: Nombre) => avecUnite(nombre(v, 1, 2), "kg");
+/** Montant en TND, au millime près si nécessaire. */
+export const tnd = (v: Nombre) => avecUnite(nombre(v, 0, 3), "TND");
+/** Taux NULL (zone sans capteur, 0/0) : « — », jamais 0 %. */
+export const taux = (v: Nombre) => avecUnite(nombre(v, 0, 2), "%");
+
+export function silence(minutes: number | null): string {
+  if (minutes == null) return "jamais relevé";
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
+}
+
+export function dateHeure(iso: string | null, fuseau: string, secondes = false): string {
+  if (!iso) return VIDE;
+  return new Date(iso).toLocaleString("fr-FR", {
+    timeZone: fuseau,
+    dateStyle: "short",
+    timeStyle: secondes ? "medium" : "short",
+  });
+}
+
+/** « 2026-12 » → « déc. 2026 ». */
+export function mois(code: string, style: "short" | "long" = "short"): string {
+  const [annee, numero] = code.split("-").map(Number);
+  return new Date(Date.UTC(annee!, numero! - 1, 1)).toLocaleDateString("fr-FR", {
+    month: style,
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/** Les quatre derniers caractères suffisent à distinguer les capteurs à l'écran. */
+export const numeroCapteur = (uuid: string) => uuid.slice(-4);
+
+export const pluriel = (n: number, singulier: string, pluriels = `${singulier}s`) =>
+  `${entier(n)}\u00a0${n > 1 ? pluriels : singulier}`;
