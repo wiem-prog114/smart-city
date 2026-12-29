@@ -15,10 +15,10 @@ Amal peut brancher le tableau de bord sur les vues : une zone sans mesure récen
 Dans un terminal à la racine, démarrer le serveur et régler `PGPORT` comme indiqué dans le [README](../README.md). Choisir un nom de base neuf. Arrêter en cas d’erreur.
 
 ```sh
-psql -X -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE smart_city_controle TEMPLATE template0 ENCODING 'UTF8'"
-psql -X -v ON_ERROR_STOP=1 -d smart_city_controle -f sql/01_schema.sql -f sql/02_constraints.sql -f sql/03_data.sql -f sql/04_views.sql -c "VACUUM (ANALYZE)"
-psql -X -v ON_ERROR_STOP=1 -d smart_city_controle -f sql/explain.sql -f sql/06_indexes.sql -f sql/explain.sql
-psql -X -v ON_ERROR_STOP=1 -d smart_city_controle -f sql/05_queries.sql -f sql/07_analyses.sql -f sql/tests.sql
+psql -X -P pager=off -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE smart_city_controle TEMPLATE template0 ENCODING 'UTF8'"
+psql -X -P pager=off -v ON_ERROR_STOP=1 -d smart_city_controle -f sql/01_schema.sql -f sql/02_constraints.sql -f sql/03_data.sql -f sql/04_views.sql -c "VACUUM (ANALYZE)"
+psql -X -P pager=off -v ON_ERROR_STOP=1 -d smart_city_controle -f sql/explain.sql -f sql/06_indexes.sql -f sql/explain.sql
+psql -X -P pager=off -v ON_ERROR_STOP=1 -d smart_city_controle -f sql/05_queries.sql -f sql/07_analyses.sql -f sql/tests.sql
 ```
 
 ### Résultats du chargement et des tests

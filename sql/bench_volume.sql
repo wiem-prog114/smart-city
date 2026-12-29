@@ -4,6 +4,7 @@
 --   psql -X -v ON_ERROR_STOP=1 -d smart_city_bench -f sql/bench_volume.sql
 -- Même forme que mesure ; seul le volume change. Médiane de 7 passages, cache chaud.
 \set QUIET on
+\pset pager off
 SET client_min_messages = warning;
 SET max_parallel_workers_per_gather = 0;  -- compare les accès, pas le nombre de cœurs
 CREATE TABLE capteur AS SELECT ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid AS uuid_capteur,

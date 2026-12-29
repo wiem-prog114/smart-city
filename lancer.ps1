@@ -65,13 +65,14 @@ function Invoke-Natif([string]$Message, [string]$Programme, [string[]]$Arguments
 
 function Invoke-Psql([string]$Utilisateur, [string]$NomBase, [string[]]$Arguments, [string]$Message) {
     Set-Connexion $Utilisateur $NomBase
-    Invoke-Natif $Message $Psql (@('-X', '-w', '-q', '-v', 'ON_ERROR_STOP=1') + $Arguments)
+    # pager=off : dans un terminal, psql ouvrirait « more » et attendrait une touche.
+    Invoke-Natif $Message $Psql (@('-X', '-P', 'pager=off', '-w', '-q', '-v', 'ON_ERROR_STOP=1') + $Arguments)
 }
 
 function Get-Valeur([string]$Utilisateur, [string]$NomBase, [string]$Requete) {
     Set-Connexion $Utilisateur $NomBase
     $ErrorActionPreference = 'Continue'
-    $sortie = & $Psql -X -w -q -At -v ON_ERROR_STOP=1 -c $Requete
+    $sortie = & $Psql -X -P pager=off -w -q -At -v ON_ERROR_STOP=1 -c $Requete
     if ($LASTEXITCODE -ne 0) { throw "Requête refusée : $Requete" }
     return "$sortie".Trim()
 }
@@ -207,7 +208,8 @@ ON CONFLICT (uuid_capteur) DO NOTHING
         # Valable avant et après le passage de frontend/ de Streamlit à React (branche design).
         $App = Join-Path $Racine 'frontend\app.py'
         if (Select-String -Path $App -Pattern '^\s*import streamlit' -Quiet) {
-            & $Python -m streamlit run $App --server.address localhost
+            # Par précaution : Streamlit peut demander une adresse e-mail au premier lancement.
+            & $Python -m streamlit run $App --server.address localhost --server.showEmailPrompt false
         } else {
             & $Python $App
         }
