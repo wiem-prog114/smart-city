@@ -192,8 +192,9 @@ def test_page_des_habitants(base, client):
         pytest.skip("extension sql/11 non chargée dans cette base")
     v = {cle: s["lignes"] for cle, s in d["vie"].items()}
     assert list(v) == list(serveur.VIE)
-    zones = {q["arrondissement"] for q in v["quartiers"]}
-    assert zones == {a["arrondissement"] for a in d["sources"]["dispo"]["lignes"]}
+    noms = {q["secteur"] for q in v["secteurs"]}
+    assert {"Sahloul", "Khezama", "El Kantaoui", "Chott Meriem"} <= noms == {q["secteur"] for q in v["air"]}
+    assert {q["arrondissement"] for q in v["secteurs"]} == {a["arrondissement"] for a in d["sources"]["dispo"]["lignes"]}
     assert all(c["temperature"] <= c["maximum_24h"] for c in v["chaleur"])
     assert {p["code_grandeur"] for p in v["passages"]} == {"DEBIT", "PIETONS"}
     assert all(0 <= p["remplissage_pct"] <= 100 for p in v["dechets"])

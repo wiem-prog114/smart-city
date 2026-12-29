@@ -70,7 +70,7 @@ PILOTAGE = {
 }
 
 # Questions des habitants (sql/11), pour la page d'accueil seulement.
-VIE = {c: c for c in ("quartiers", "chaleur", "passages", "dechets", "electricite", "eclairage",
+VIE = {c: c for c in ("secteurs", "air", "chaleur", "passages", "dechets", "electricite", "eclairage",
                         "consultations", "durees", "departs")}
 
 # Fichiers expliqués par la page « Base de données ». Lus à chaque demande : la

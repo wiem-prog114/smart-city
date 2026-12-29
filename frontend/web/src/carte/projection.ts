@@ -18,7 +18,7 @@ export const projeter = (longitude: number, latitude: number): Point => ({
   y: -(latitude - LAT0) * KY,
 });
 
-export const ECHELLE_MIN = 0.035;
+export const ECHELLE_MIN = 0.026;
 export const ECHELLE_MAX = 1.2;
 /** Au-delà, les étiquettes des capteurs d'une même zone tiennent côte à côte. */
 export const ECHELLE_CAPTEURS = 0.6;
@@ -27,7 +27,7 @@ const borner = (v: number, min: number, max: number) => Math.min(max, Math.max(m
 
 export const limiter = (v: Vue): Vue => ({
   x: borner(v.x, -8000, 6000),
-  y: borner(v.y, -5500, 5500),
+  y: borner(v.y, -13500, 5500),
   k: borner(v.k, ECHELLE_MIN, ECHELLE_MAX),
 });
 

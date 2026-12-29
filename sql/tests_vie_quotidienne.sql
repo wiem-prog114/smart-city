@@ -2,9 +2,16 @@
 BEGIN;
 DO $$
 BEGIN
-    IF (SELECT count(*) FROM vie.v_quartiers) <> 4 THEN RAISE EXCEPTION 'Quatre quartiers attendus'; END IF;
-    IF (SELECT count(*) FROM vie.v_chaleur) <> 3 OR EXISTS (SELECT FROM vie.v_chaleur WHERE arrondissement = 'Sousse Nord')
-        THEN RAISE EXCEPTION 'Température : trois quartiers mesurés, Sousse Nord sans sonde'; END IF;
+    IF (SELECT count(*) FROM vie.v_secteurs) <> 24 THEN RAISE EXCEPTION '24 secteurs attendus'; END IF;
+    IF (SELECT count(*) FROM vie.v_capteurs) <> (SELECT count(*) FROM capteur) THEN RAISE EXCEPTION 'Un capteur sans secteur, ou dans deux'; END IF;
+    -- Aucun appareil à plus de 400 m du repère de son secteur : coordonnées cohérentes.
+    IF EXISTS (SELECT FROM capteur c JOIN vie.v_capteurs USING (uuid_capteur) JOIN secteur s USING (code_secteur)
+               WHERE pilotage.distance_km(c.latitude, c.longitude, s.latitude, s.longitude) > 0.4)
+        THEN RAISE EXCEPTION 'Capteur loin de son secteur'; END IF;
+    IF (SELECT array_agg(secteur ORDER BY secteur) FROM vie.v_air WHERE estime) <> ARRAY['Khezama','Khezama Ouest']
+        THEN RAISE EXCEPTION 'Seul Khezama doit être estimé avant l''ETL'; END IF;
+    IF (SELECT count(*) FROM vie.v_chaleur) <> 22 OR EXISTS (SELECT FROM vie.v_chaleur WHERE secteur LIKE 'Khezama%')
+        THEN RAISE EXCEPTION 'Température : 22 secteurs mesurés, Khezama sans sonde'; END IF;
     IF EXISTS (SELECT FROM mesure WHERE code_grandeur = 'TEMP' AND valeur NOT BETWEEN 3 AND 40)
         THEN RAISE EXCEPTION 'Température hors du climat de Sousse'; END IF;
     IF EXISTS (SELECT FROM mesure m JOIN capteur c USING (uuid_capteur) WHERE m.code_grandeur = 'TEMP'
@@ -12,7 +19,7 @@ BEGIN
         THEN RAISE EXCEPTION 'Température non reproductible'; END IF;
     IF (SELECT count(DISTINCT round(par_heure)) FROM vie.v_passages WHERE code_grandeur = 'DEBIT') < 2
         THEN RAISE EXCEPTION 'Le trafic doit différer d''un quartier à l''autre'; END IF;
-    IF (SELECT arrondissement FROM vie.v_passages WHERE code_grandeur = 'PIETONS' ORDER BY par_heure DESC LIMIT 1) <> 'Sousse Médina'
+    IF (SELECT secteur FROM vie.v_passages WHERE code_grandeur = 'PIETONS' ORDER BY par_heure DESC LIMIT 1) <> 'Médina, vieille ville'
         THEN RAISE EXCEPTION 'La médina doit être la plus fréquentée'; END IF;
     IF EXISTS (SELECT FROM vie.v_departs WHERE date_depart <= now()) THEN RAISE EXCEPTION 'Un départ déjà passé est annoncé'; END IF;
     IF EXISTS (SELECT FROM vie.v_dechets WHERE remplissage_pct NOT BETWEEN 0 AND 100) THEN RAISE EXCEPTION 'Remplissage impossible'; END IF;
@@ -23,7 +30,7 @@ BEGIN
         RAISE EXCEPTION 'Un compteur de trafic a relevé une température';
     EXCEPTION WHEN check_violation THEN NULL;
     END;
-    RAISE NOTICE 'OK : température, voitures, piétons, départs, déchets, consultations et durées par quartier';
+    RAISE NOTICE 'OK : 24 secteurs, température, voitures, piétons, départs, déchets, consultations et durées par quartier';
 END;
 $$;
 ROLLBACK;

@@ -26,6 +26,7 @@ Réel : le temps (rien n'est accéléré), l'ETL et ses refus, les contraintes e
 |---|---|
 | Capteurs | Un relevé par minute, départs décalés. Le PM2.5 suit le profil de `demo.pm25` (`sql/03_data.sql`), avec inertie et bruit : les courbes prolongent les données de démonstration sans saut. Les capteurs muets de la démo restent muets. |
 | Relevés faux | Toutes les 45 à 90 s, une valeur négative ou une grandeur qui ne correspond pas au capteur. L'ETL la refuse et dit pourquoi. |
+| Énergie, déchets, éclairage | La consommation suit l’heure, avec une pointe le soir ; un bac se remplit d’un point par heure puis il est vidé. |
 | Véhicules | Une position toutes les 2 s, sur les vraies rues de Sousse et dans le bon sens. Accélération, virages, feux et arrêts ; 40 km/h au plus pour un véhicule autonome. |
 | Trajets | Écrits à l'arrivée, avec leur durée réelle et le CO₂ évité selon les gains par km du projet. |
 | Sousse Nord | Deux sondes installées après 75 s : l'estimation laisse place à une mesure. |
@@ -43,7 +44,7 @@ Réel : le temps (rien n'est accéléré), l'ETL et ses refus, les contraintes e
 - `direct.py` : construit la base, lance le simulateur et le tableau de bord, arrête tout.
 - `simulation.py` : capteurs, véhicules, événements.
 - `direct.sql` : le schéma `direct`, chargé dans `smart_city_direct` seulement. Ses déclencheurs `AFTER … FOR EACH STATEMENT` envoient chaque écriture par `NOTIFY`, délivré au `COMMIT` : la page ne montre jamais une ligne annulée.
-- `itineraires.json` : les lignes des véhicules, construites par `outils/itineraires.py`. Source : [Overture Maps](https://overturemaps.org), © les contributeurs d'OpenStreetMap, licence ODbL.
+- `itineraires.json` : les lignes des véhicules, construites par `outils/itineraires.py`, puis `outils/positions.py`, qui calcule aussi la dernière heure de positions de `sql/03_data.sql`. Source : [Overture Maps](https://overturemaps.org), © les contributeurs d'OpenStreetMap, licence ODbL.
 
 ```powershell
 cd simulateur

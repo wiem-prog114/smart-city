@@ -1,6 +1,6 @@
 -- Scénario fictif Neo-Sousse 2030 ; now() est stable pendant toute la transaction.
--- Les quatre zones sont fictives : leurs noms évoquent des quartiers de Sousse,
--- mais ni leurs limites ni leurs codes ne sont des découpages officiels.
+-- Les zones portent de vrais noms de Sousse, mais leurs codes et leur découpage
+-- en quatre sont ceux du projet. sql/11 y ajoute les communes voisines.
 BEGIN;
 SET LOCAL TIME ZONE 'Africa/Tunis';
 
@@ -19,7 +19,8 @@ LANGUAGE sql IMMUTABLE STRICT AS $$
                md5(site||':'||floor(extract(epoch FROM t)/900)::bigint) AS empreinte
     )
     SELECT round(greatest(0,
-             CASE zone WHEN 'MED' THEN 30 WHEN 'RYD' THEN 16 ELSE 22 END  -- fond de la zone
+             CASE zone WHEN 'MED' THEN 30 WHEN 'RYD' THEN 16 WHEN 'SAB' THEN 27
+                       WHEN 'KSG' THEN 20 WHEN 'HSO' THEN 17 WHEN 'AKO' THEN 11 ELSE 22 END  -- fond de la zone
            + (site%10-1)*1.5                                             -- écart propre au site
            + 9*exp(-power(h-8,2)/2) + 7*exp(-power(h-18,2)/2)            -- pointes de trafic
            - CASE WHEN h < 5 THEN 3 ELSE 0 END                           -- creux nocturne
@@ -41,11 +42,29 @@ LANGUAGE sql IMMUTABLE STRICT AS $$
                extract(isodow FROM t AT TIME ZONE 'Africa/Tunis') AS jour,
                md5('debit:'||site||':'||floor(extract(epoch FROM t)/900)::bigint) AS e
     )
-    SELECT round((CASE zone WHEN 'JWH' THEN 420 WHEN 'MED' THEN 330 WHEN 'SNO' THEN 240 ELSE 190 END
+    SELECT round((CASE zone WHEN 'JWH' THEN 420 WHEN 'MED' THEN 330 WHEN 'SNO' THEN 240
+                       WHEN 'SAB' THEN 380 WHEN 'HSO' THEN 360 WHEN 'KSG' THEN 230 WHEN 'AKO' THEN 160 ELSE 190 END
+           * (0.75 + 0.1*(site%6))                                   -- rue plus ou moins passante
            * (0.12 + CASE WHEN h BETWEEN 6 AND 23 THEN 0.35 ELSE 0 END
               + 0.5*exp(-power(h-8,2)/2) + 0.3*exp(-power(h-13,2)/3) + 0.55*exp(-power(h-18,2)/3))
            * CASE WHEN jour >= 6 THEN 0.75 ELSE 1 END
            * (0.9 + 0.2*('x'||substr(e,1,8))::bit(32)::bigint/4294967296.0))::numeric)
+    FROM p
+$$;
+
+-- Puissance appelée : creux la nuit, activité dans la journée, pointe le soir.
+CREATE FUNCTION demo.puissance(zone text, site int, t timestamptz) RETURNS numeric
+LANGUAGE sql IMMUTABLE STRICT AS $$
+    WITH p AS (
+        SELECT extract(hour FROM t AT TIME ZONE 'Africa/Tunis')
+               + extract(minute FROM t AT TIME ZONE 'Africa/Tunis')/60.0 AS h,
+               md5('puissance:'||site||':'||floor(extract(epoch FROM t)/900)::bigint) AS e
+    )
+    SELECT round((14 * CASE zone WHEN 'MED' THEN 1.4 WHEN 'JWH' THEN 1.2 WHEN 'HSO' THEN 1.15
+                                 WHEN 'SAB' THEN 1.1 WHEN 'AKO' THEN 0.8 ELSE 1 END
+           * (0.9 + 0.05*(site%5))
+           * (0.68 + 0.35*exp(-power(h-12,2)/14) + 0.6*exp(-power(h-20,2)/5))
+           * (0.96 + 0.08*('x'||substr(e,1,8))::bit(32)::bigint/4294967296.0))::numeric, 1)
     FROM p
 $$;
 
@@ -54,24 +73,41 @@ INSERT INTO arrondissement VALUES
 INSERT INTO proprietaire VALUES
     (1,'Municipalité de Sousse','municipalité','1','Place de la Municipalité','Sousse','4000','+21673000001','ville@example.org'),
     (2,'Sahel Air Services','partenaire privé','12','Avenue des Orangers','Sousse','4054','+21673000002','air@example.org');
--- Points de démonstration groupés par zone. L'arrondissement est déclaré à
--- l'installation, il n'est pas déduit de ces coordonnées approchées.
+-- Un appareil par rue de quartier réel : coordonnées choisies à l'intérieur du
+-- secteur d'OpenStreetMap (voir docs/hypotheses.md). Les appareils, eux, sont fictifs.
 -- Disponibilité différente par zone : à partir du site m, maintenance ;
 -- à partir du site h, hors service. Les sondes d'air (sites 1 à 4) restent actives.
-WITH quartiers(code,lot,lat,lon,m,h) AS (VALUES
-    ('MED',0,35.8251,10.6372,10,10),  -- 9 actifs sur 10
-    ('RYD',1,35.7958,10.5960, 8,10),  -- 7 actifs sur 10
-    ('JWH',2,35.8273,10.6070, 9,10),  -- 8 actifs sur 10
-    ('SNO',3,35.8576,10.6035, 6, 9)   -- 5 actifs sur 10
+WITH zones(code,lot,m,h) AS (VALUES
+    ('MED',0,10,10),  -- 9 actifs sur 10
+    ('RYD',1, 8,10),  -- 7 actifs sur 10
+    ('JWH',2, 9,10),  -- 8 actifs sur 10
+    ('SNO',3, 6, 9)   -- 5 actifs sur 10
+), sites(code,i,lat,lon) AS (VALUES
+    -- Médina : Boujaafar, vieille ville, Ali Belhaouane, centre-ville
+    ('MED',1,35.8385,10.6310),('MED',2,35.8251,10.6376),('MED',3,35.8157,10.6435),('MED',4,35.8300,10.6385),
+    ('MED',5,35.8306,10.6379),('MED',6,35.8246,10.6370),('MED',7,35.8257,10.6381),('MED',8,35.8392,10.6303),
+    ('MED',9,35.8378,10.6316),('MED',10,35.8294,10.6391),
+    -- Riadh : Ezzouhour, Cité Riadh, El Ahd El Jadid
+    ('RYD',1,35.7938,10.5770),('RYD',2,35.7996,10.5918),('RYD',3,35.8108,10.5955),('RYD',4,35.7990,10.5926),
+    ('RYD',5,35.8002,10.5911),('RYD',6,35.7932,10.5776),('RYD',7,35.7987,10.5912),('RYD',8,35.8114,10.5949),
+    ('RYD',9,35.8102,10.5962),('RYD',10,35.7944,10.5763),
+    -- Jawhara : Sahloul, Jawhara, Bouhsina, Hédi Chaker
+    ('JWH',1,35.8362,10.5960),('JWH',2,35.8290,10.6180),('JWH',3,35.8207,10.6110),('JWH',4,35.8131,10.6200),
+    ('JWH',5,35.8296,10.6174),('JWH',6,35.8356,10.5967),('JWH',7,35.8368,10.5953),('JWH',8,35.8284,10.6187),
+    ('JWH',9,35.8213,10.6103),('JWH',10,35.8137,10.6193),
+    -- Nord : Khezama et Khezama Ouest
+    ('SNO',1,35.8525,10.6120),('SNO',2,35.8531,10.6113),('SNO',3,35.8519,10.6127),('SNO',4,35.8534,10.6124),
+    ('SNO',5,35.8445,10.6065),('SNO',6,35.8451,10.6058),('SNO',7,35.8439,10.6072),('SNO',8,35.8454,10.6069),
+    ('SNO',9,35.8436,10.6061),('SNO',10,35.8516,10.6116)
 )
 INSERT INTO capteur
 SELECT ('00000000-0000-4000-8000-'||lpad((10*lot+i)::text,12,'0'))::uuid,
        CASE WHEN i<=4 AND code<>'SNO' THEN 'qualité de l’air'
             ELSE (ARRAY['trafic','énergie','déchets','éclairage'])[1+(i-1)%4] END,
-       lat + ((i-1)/2-2)*0.0007, lon + ((i-1)%2*2-1)*0.0009 + (i-1)/2*0.0002,
+       lat, lon,
        CASE WHEN i>=h THEN 'hors service' WHEN i>=m THEN 'en maintenance' ELSE 'actif' END,
        current_date-(390+10*lot+i), CASE WHEN i<=4 AND code<>'SNO' THEN 2 ELSE 1 END, code
-FROM quartiers CROSS JOIN generate_series(1,10) AS site(i);
+FROM zones JOIN sites USING (code) ORDER BY lot, i;
 INSERT INTO grandeur VALUES
     ('PM2.5','Concentration massique de particules fines','µg/m³'),
     ('DEBIT','Débit de véhicules','véhicules/h'), ('PUISS','Puissance appelée','kW'),
@@ -97,7 +133,7 @@ INSERT INTO mesure
 SELECT uuid_capteur, CASE type WHEN 'trafic' THEN 'DEBIT' WHEN 'énergie' THEN 'PUISS'
                             WHEN 'déchets' THEN 'REMPL' ELSE 'ECL' END, t,
        CASE type WHEN 'trafic' THEN demo.debit(code_arrondissement, right(uuid_capteur::text,2)::int, t)
-                 WHEN 'énergie' THEN (12+(n%7)*0.6)*CASE code_arrondissement WHEN 'MED' THEN 1.4 WHEN 'JWH' THEN 1.2 ELSE 1 END
+                 WHEN 'énergie' THEN demo.puissance(code_arrondissement, right(uuid_capteur::text,2)::int, t)
                  WHEN 'déchets' THEN 25+(167-n+9*right(uuid_capteur::text,2)::int)%48
                  ELSE CASE WHEN extract(hour FROM t) BETWEEN 7 AND 17 THEN 2100 ELSE 25 END END
 FROM heures CROSS JOIN capteur
@@ -224,13 +260,19 @@ SELECT i, plaque, depart, origine, destination,
        round(km/20*60 + 3 + 5*alea)::int, round((km*kg_km*(0.9+0.2*alea))::numeric,2)
 FROM etapes;
 
--- 30 positions par véhicule, une toutes les 2 minutes sur la dernière heure.
-WITH depart(plaque,lat,lon,dlat,dlon) AS (VALUES
-    ('241 TU 3100',35.8300,10.6381, 0.00030, 0.00012), ('241 TU 3101',35.8001,10.5991, 0.00018,-0.00025),
-    ('242 TU 1520',35.8250,10.6080,-0.00022, 0.00020), ('243 TU 0877',35.8560,10.6030,-0.00028,-0.00010)
+-- 30 positions par véhicule, une toutes les 2 minutes sur la dernière heure, le
+-- long de vraies rues (simulateur/outils/positions.py, OpenStreetMap).
+WITH heure(plaque,lat,lon) AS (VALUES
+    ('241 TU 3100', ARRAY[35.82277,35.83331,35.83490,35.83774,35.83249,35.82911,35.82909,35.82895,35.82705,35.82661,35.82277,35.82607,35.83481,35.83490,35.83823,35.83410,35.82909,35.82846,35.82705,35.82516,35.82277,35.82594,35.83402,35.83490,35.83689,35.83377,35.82909,35.82882,35.82705,35.82656],
+     ARRAY[10.64136,10.64015,10.63882,10.63522,10.63949,10.63644,10.63658,10.63879,10.63924,10.64059,10.64136,10.64160,10.63894,10.63882,10.63450,10.63891,10.63658,10.64098,10.63924,10.64024,10.64136,10.64159,10.63995,10.63882,10.63630,10.63953,10.63658,10.64019,10.63924,10.64057]),
+    ('241 TU 3101', ARRAY[35.82653,35.82007,35.81476,35.80691,35.80167,35.79614,35.79634,35.79562,35.79752,35.80259,35.79749,35.79618,35.79645,35.79201,35.78966,35.79225,35.79604,35.80083,35.80846,35.81651,35.82277,35.82209,35.82457,35.82509,35.82542,35.82653,35.82582,35.81687,35.81125,35.80242],
+     ARRAY[10.60699,10.61088,10.61196,10.61045,10.61273,10.60229,10.59535,10.59780,10.60546,10.61394,10.62609,10.63527,10.64808,10.65296,10.65411,10.65284,10.65257,10.65793,10.65135,10.64502,10.64136,10.63995,10.63404,10.62202,10.60813,10.60699,10.60948,10.61392,10.60767,10.61361]),
+    ('242 TU 1520', ARRAY[35.79634,35.79719,35.80326,35.81250,35.81880,35.82589,35.82653,35.82672,35.82478,35.82439,35.82915,35.82909,35.82919,35.82039,35.81220,35.80565,35.79764,35.79670,35.79634,35.79675,35.79869,35.80507,35.81540,35.82343,35.82653,35.82583,35.82492,35.82451,35.82909,35.82908],
+     ARRAY[10.59535,10.60478,10.61437,10.60857,10.61187,10.60705,10.60699,10.60840,10.61782,10.63106,10.63573,10.63658,10.63637,10.63296,10.62707,10.61790,10.60559,10.59638,10.59535,10.59632,10.60804,10.61224,10.61339,10.60980,10.60699,10.60935,10.61968,10.63377,10.63658,10.63812]),
+    ('243 TU 0877', ARRAY[35.83490,35.84128,35.84183,35.84793,35.84254,35.83594,35.83595,35.83377,35.83794,35.83905,35.83943,35.83546,35.82672,35.82653,35.82686,35.82479,35.82438,35.82929,35.83465,35.83490,35.83622,35.84097,35.84246,35.84714,35.84239,35.83595,35.83492,35.83794,35.83899,35.84026],
+     ARRAY[10.63882,10.62807,10.61911,10.61003,10.59950,10.59527,10.59514,10.59096,10.58858,10.58959,10.59725,10.60694,10.61009,10.60699,10.60823,10.61696,10.63095,10.63403,10.63915,10.63882,10.63714,10.62844,10.61804,10.60897,10.59857,10.59514,10.59400,10.58858,10.58953,10.59857])
 )
 INSERT INTO position
-SELECT plaque, date_trunc('minute',now())-n*interval '2 minutes',
-       round(lat+(29-n)*dlat,6), round(lon+(29-n)*dlon+0.0002*sin(n/3.0)::numeric,6)
-FROM depart CROSS JOIN generate_series(0,29) AS g(n);
+SELECT plaque, date_trunc('minute',now())-(30-n)*interval '2 minutes', la, lo
+FROM heure CROSS JOIN LATERAL unnest(lat,lon) WITH ORDINALITY AS u(la,lo,n);
 COMMIT;

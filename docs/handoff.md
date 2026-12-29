@@ -4,7 +4,7 @@
 
 Q1–Q8 approuvées (commit `e0f8aa3`). Q9 reconstruite le 17 décembre 2026 sur **PostgreSQL 18.2** (`PostgreSQL 18.2 on x86_64-windows, compiled by msvc-19.44.35222, 64-bit`, serveur local `$HOME\pg_smartcity`, port 5433) à partir d’une base comptant **zéro table** dans `public`. Les cinq questions métier, les [six vues](contrat_vues.md) et les trois analyses de `sql/07_analyses.sql` sont exécutables.
 
-Le tableau de bord React (Q10), le mode direct et l’[extension du modèle](theorie/extension.md) (2 relations de plus, soit 17) sont fusionnés dans `main` depuis le 29 décembre 2026. Les sections suivantes gardent les mesures à leur date ; l’état des tests après la fusion est dans la dernière note de séance.
+Le tableau de bord React (Q10), le mode direct et l’[extension du modèle](theorie/extension.md) (3 relations de plus, soit 18) sont fusionnés dans `main` depuis le 29 décembre 2026. Les sections suivantes gardent les mesures à leur date ; l’état des tests après la fusion est dans la dernière note de séance.
 
 Wiem : modélisation, base de données, back-end. Amal : front-end, extension et relecture du contrat des vues.
 
@@ -139,6 +139,20 @@ Points restant à décider :
 Prochaine action et responsable :
   - Wiem et Amal : installer les tâches planifiées sur un poste Windows et vérifier le rapport de 07:00.
   - Wiem : rédaction du rapport.
+```
+
+## Note de séance — vrais quartiers du Grand Sousse
+
+```text
+Date : 2026-12-29
+Terminé :
+  - 24 vrais quartiers dans 8 zones, table secteur et vues par quartier (sql/11).
+  - Capteurs placés dans ces quartiers : 40 dans sql/03, 64 de plus dans sql/11, soit 104.
+  - Dernière heure des véhicules sur les vraies rues ; consommation électrique selon l'heure.
+  - Carte des habitants à deux niveaux : zones, puis quartiers.
+  - Tests : etl 30, frontend 50, simulateur 10, interface 94 ; verifier_normalisation.py : 18 relations.
+À faire après git pull :
+  - Relancer lancer.ps1 : la base de démonstration doit être reconstruite. Aucun nouveau paquet.
 ```
 
 ## Note de séance — modèle à recopier

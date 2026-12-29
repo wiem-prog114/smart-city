@@ -9,8 +9,10 @@ import { cadrer, ECHELLE_CAPTEURS, interpoler, limiter, projeter, type Point, ty
 import { dessinerChaleur, dessinerFond, dessinerGrains, dessinerRues, type Fond, preparer, semer, type Traces } from "./rendu";
 
 /** Coins de la vue d'ensemble : la mer rejoint le panneau sur grand écran, les zones remplissent un petit. */
-const VILLE_LARGE: Point[] = [{ x: -6000, y: -6500 }, { x: 4400, y: 5700 }];
-const VILLE_ETROITE: Point[] = [{ x: -5200, y: -6700 }, { x: 1800, y: 6200 }];
+const VILLE_LARGE: Point[] = [{ x: -9400, y: -13000 }, { x: 6600, y: 5000 }];
+const VILLE_ETROITE: Point[] = [{ x: -8400, y: -17000 }, { x: 4800, y: 8400 }];
+/** Bord ouest de public/carte/sousse.json (outils/fond_de_carte.py). */
+const OUEST = projeter(10.5, 35.83).x;
 const DUREE_VOL = 1100;
 const DUREE_ARRIVEE = 1800;
 
@@ -112,9 +114,10 @@ export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, 
   const cible = useMemo(() => {
     if (!taille.l || !taille.h) return null;
     const points = choix ? capteurs.filter((c) => c.arrondissement === choix) : [];
-    return points.length
-      ? cadrer(points, taille.l, taille.h, Math.min(taille.l, taille.h) * 0.3, 0.9)
-      : cadrer(taille.l > 700 ? VILLE_LARGE : VILLE_ETROITE, taille.l, taille.h, 0, 1);
+    if (points.length) return cadrer(points, taille.l, taille.h, Math.min(taille.l, taille.h) * 0.3, 0.9);
+    const v = cadrer(taille.l > 700 ? VILLE_LARGE : VILLE_ETROITE, taille.l, taille.h, 0, 1);
+    // Rien n'est dessiné à l'ouest du fond de carte : son bord reste au bord de l'écran.
+    return { ...v, x: Math.max(v.x, OUEST + taille.l / 2 / v.k) };
   }, [choix, capteurs, taille]);
   const precedent = useRef<{ choix: string | null; taille: typeof taille } | null>(null);
   useEffect(() => {

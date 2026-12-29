@@ -164,10 +164,16 @@ export const VIE: Ajout[] = [
     texte: "Un trajet futur est un départ prévu, un trajet passé donne une durée. Les utilitaires, qui ne prennent personne, sont exclus.",
   },
   {
-    titre: "Où placer un quartier sur la carte ?",
-    objets: ["v_quartiers"],
-    technique: "Moyenne des coordonnées",
-    texte: "Le milieu de ses capteurs, sans prétendre connaître ses limites.",
+    titre: "Dans quel quartier est ce capteur ?",
+    objets: ["secteur", "v_capteurs", "v_secteurs"],
+    technique: "LATERAL … ORDER BY distance LIMIT 1",
+    texte: "Une table de plus, secteur : les 24 vrais quartiers du Grand Sousse, chacun dans un arrondissement. Le quartier d’un capteur n’est pas stocké, il se déduit de sa position. Le recopier aurait créé une dépendance transitive uuid_capteur → secteur → arrondissement, donc une perte de la 3FN.",
+  },
+  {
+    titre: "Quel air dans mon quartier ?",
+    objets: ["v_air"],
+    technique: "Jointure externe, puis estimation à défaut",
+    texte: "Un quartier avec une sonde montre sa moyenne sur 24 heures. Sans sonde, il reçoit l’estimation d’après ses voisins, et la colonne estime le dit.",
   },
   {
     titre: "Combien d’habitants ont participé ?",

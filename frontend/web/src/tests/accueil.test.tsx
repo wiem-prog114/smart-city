@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Accueil } from "../accueil/Accueil";
 import { conseiller, GROUPES, type Groupe } from "../accueil/conseils";
 import { type Couche, COUCHES, expliquer } from "../accueil/couches";
-import { niveau, quartierProche, quartiers } from "../accueil/regles";
+import { niveau, quartiers, quartierProche, zones } from "../accueil/regles";
 import { comprendre, QUESTIONS, repondre } from "../accueil/reponses";
 import type { Infos } from "../types";
 import citoyen from "./citoyen.json";
@@ -29,7 +29,7 @@ const servir = (corps: unknown, status = 200) =>
   vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.startsWith("/api/") ? new Response(JSON.stringify(corps), { status }) : new Response("", { status: 404 }))));
 
 test("les bornes de l'air : la limite conseillée est encore « bon »", () => {
-  expect([15, 15.1, 25, 25.1, 50, 50.1].map(niveau)).toEqual([0, 1, 1, 2, 2, 3]);
+  expect([15.04, 15.1, 25, 25.1, 50, 50.1].map(niveau)).toEqual([0, 1, 1, 2, 2, 3]);
 });
 
 test.each([
@@ -46,22 +46,44 @@ test.each([
 });
 
 test("la question vise le bon quartier et la bonne personne", () => {
-  expect(comprendre("L'air est bon à Riadh pour une personne âgée ?", TOUS)).toMatchObject({ sujet: "pollue", quartier: "Sousse Riadh", groupe: "age" });
-  expect(comprendre("il fait chaud à boujaafar ?", TOUS)).toMatchObject({ sujet: "chaud", lieu: "Boujaafar", quartier: "Sousse Médina" });
+  expect(comprendre("L'air est bon à Riadh pour une personne âgée ?", TOUS)).toMatchObject({ sujet: "pollue", quartier: "Cité Riadh", groupe: "age" });
+  expect(comprendre("il fait chaud à boujaafar ?", TOUS)).toMatchObject({ sujet: "chaud", quartier: "Boujaafar, la Corniche" });
   expect(comprendre("mon fils asmatique", TOUS)).toMatchObject({ groupe: "asthme" });
 });
 
+test.each([
+  ["sahloul", "Sahloul"], ["khzema", "Khezama"], ["khezema ouest", "Khezama Ouest"], ["hammam sousse", "Hammam Sousse, le centre"], ["kantaoui", "El Kantaoui"],
+  ["port el kantaoui", "El Kantaoui"], ["chott mariem", "Chott Meriem"], ["chatt meriem", "Chott Meriem"], ["kalaa sghira", "Kalâa Sghira"], ["bouhsina", "Bouhsina"],
+  ["sidi abdelhamid", "Sidi Abdelhamid"], ["la médina", "Médina, vieille ville"], ["bab bhar", "Centre-ville, la gare"], ["akouda", "Akouda, le centre"],
+])("« %s » est un quartier connu", (mot, nom) => {
+  expect(comprendre(`l'air est bon à ${mot} ?`, TOUS)).toMatchObject({ sujet: "pollue", quartier: nom });
+});
+
+test("24 quartiers dans 8 zones ; vue de loin, une zone reprend le chiffre du tableau de bord", () => {
+  expect(TOUS).toHaveLength(24);
+  const loin = zones(D, TOUS);
+  expect(loin).toHaveLength(8);
+  expect(loin.find((z) => z.nom === "Sousse Médina")!.pm25).toBe(D.sources.zones.lignes.find((z) => z.arrondissement === "Sousse Médina")!.pm25_moyen);
+});
+
+test("le conseil reste près de chez soi", () => {
+  const d = comprendre("où sortir avec un bébé", TOUS)!;
+  const conseil = (nom?: string) => repondre(d, { d: D, tous: TOUS, groupe: "tous", mien: TOUS.find((q) => q.nom === nom), bus: [] }).phrases[0];
+  expect(conseil()).toContain("Chott Meriem");
+  expect(conseil("Sidi Abdelhamid")).not.toContain("Chott Meriem");
+});
+
 test("« je peux sortir ? » parle du quartier déjà choisi", () => {
-  expect(comprendre("je peux sortir ?", TOUS, "Sousse Riadh")).toMatchObject({ sujet: "pollue", quartier: "Sousse Riadh" });
-  expect(comprendre("où sortir ?", TOUS, "Sousse Riadh")).toMatchObject({ sujet: "fragile" });
+  expect(comprendre("je peux sortir ?", TOUS, "Cité Riadh")).toMatchObject({ sujet: "pollue", quartier: "Cité Riadh" });
+  expect(comprendre("où sortir ?", TOUS, "Cité Riadh")).toMatchObject({ sujet: "fragile" });
   expect(dire("je peux sortir ?")).toContain("Pour tout le monde");
   expect(dire("combien de temps de Riadh à la médina")).toMatch(/^De « Riadh » à « Médina »/);
 });
 
 test("une zone sans appareil n'est ni classée ni conseillée", () => {
-  expect(dire("où fait-il le plus chaud")).toContain("Sousse Nord : pas mesuré");
-  expect(dire("où sortir avec un bébé")).toMatch(/préférez Sousse Riadh.*Sousse Nord : pas mesuré, nous ne pouvons pas conseiller/);
-  const nord = TOUS.find((q) => q.nom === "Sousse Nord")!;
+  expect(dire("où fait-il le plus chaud")).toContain("Khezama et Khezama Ouest : pas mesuré");
+  expect(dire("où sortir avec un bébé")).toMatch(/préférez Chott Meriem.*Khezama et Khezama Ouest : pas mesuré, nous ne pouvons pas conseiller/);
+  const nord = TOUS.find((q) => q.nom === "Khezama")!;
   expect(expliquer("chaleur", nord, TOUS)[0]).toContain("Nous ne savons pas");
   expect(expliquer("air", nord, TOUS)[0]).toContain("estimation");
 });
@@ -92,9 +114,9 @@ test("ni sigle, ni unité, ni terme technique, dans aucune réponse", () => {
 test("choisir son quartier, puis pour qui, puis toucher la carte", async () => {
   servir(D);
   render(<Accueil ouvrir={() => {}} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Sousse Riadh" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Cité Riadh" }));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("L’air est moyen");
-  expect(location.search).toBe("?zone=Sousse+Riadh");
+  expect(location.search).toBe("?zone=Cit%C3%A9+Riadh");
   fireEvent.click(screen.getByRole("button", { name: "Asthme, allergie" }));
   screen.getByText(/Gardez votre traitement sur vous/);
   expect(localStorage.getItem("pour-qui")).toBe("asthme");

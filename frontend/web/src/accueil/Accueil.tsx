@@ -9,7 +9,7 @@ import { CarteSimple } from "./CarteSimple";
 import { conseiller, type Groupe, GROUPES } from "./conseils";
 import { type Couche, COUCHES, expliquer } from "./couches";
 import { Icone, Visage } from "./Dessins";
-import { type Lieu, meilleuresHeures, metres, MOT_AIR, niveau, type Niveau, pourPassagers, quartierProche, quartiers, repereProche } from "./regles";
+import { type Lieu, meilleuresHeures, metres, MOT_AIR, niveau, type Niveau, pourPassagers, quartierProche, type Quartier, quartiers, repereProche, zones } from "./regles";
 import { comprendre, type Demande, QUESTIONS, THEMES, repondre, type Reponse, type Sujet } from "./reponses";
 import { useVoix } from "./voix";
 
@@ -84,6 +84,21 @@ export function Accueil({ ouvrir }: { ouvrir: (vue: VuePage) => void }) {
   );
 }
 
+function Choix({ titre, liste, prendre }: { titre?: string; liste: Quartier[]; prendre: (nom: string) => void }) {
+  return (
+    <>
+      {titre && <h2 className="groupe">{titre}</h2>}
+      <ul className="choix">
+        {liste.map((x) => (
+          <li key={x.nom}>
+            <button className="gros" onClick={() => prendre(x.nom)}><Visage niveau={x.pm25 == null ? null : niveau(x.pm25)} />{x.nom}</button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function Ecouter({ voix, phrases }: { voix: Voix; phrases: string[] }) {
   if (!voix) return null;
   return (
@@ -122,11 +137,25 @@ function Contenu({ d, voix, relire }: { d: Infos; voix: Voix; relire: () => void
   const [message, setMessage] = useState("");
   const [cherche, setCherche] = useState(false);
   const [couche, setCouche] = useState<Couche>("air");
+  const lointains = useMemo(() => (d.vie ? zones(d, tous) : tous), [d, tous]);
+  const [zone, setZone] = useState<string | null>(null);
   const [touche, setTouche] = useState<string | null>(null);
+  const montres = zone ? tous.filter((x) => x.zone === zone) : lointains;
   const haut = useRef<HTMLHeadingElement>(null);
   const carte = useRef<HTMLElement>(null);
   const q = tous.find((x) => x.nom === nom) ?? null;
-  const vu = tous.find((x) => x.nom === touche) ?? null;
+
+  // De loin, on touche un arrondissement ; la carte s'en approche et montre ses quartiers.
+  const memeNiveau = zone && touche !== zone ? tous : lointains;
+  const vu = memeNiveau.find((x) => x.nom === touche) ?? null;
+  const toucher = (x: string) => {
+    setTouche(x);
+    if (!zone && tous.some((s) => s.zone === x)) setZone(x);
+  };
+  const reculer = () => {
+    setZone(null);
+    setTouche(null);
+  };
   const defiler = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
   const prendre = (nouveau: string | null) => {
@@ -166,10 +195,10 @@ function Contenu({ d, voix, relire }: { d: Infos; voix: Voix; relire: () => void
   const n = q?.pm25 == null ? null : niveau(q.pm25);
   const titre = n == null ? "Nous ne savons pas" : `L’air est ${MOT_AIR[n]}`;
   const suite = q && n != null ? conseiller(groupe, n, q.chaleur?.maximum) : [];
-  const ou = q && (n == null ? `Aucun appareil n’a mesuré l’air à ${q.nom} depuis hier.`
+  const ou = q && (n == null ? `Aucun appareil n’a mesuré l’air de ce quartier depuis hier : ${q.nom}.`
     : `${q.nom}, depuis hier.${q.chaleur ? ` Il fait ${Math.round(q.chaleur.maintenant)} degrés.` : ""}`);
   const estime = q?.estime && n != null ? ["Aucun appareil n’a mesuré ce quartier. C’est une estimation, d’après les voisins."] : [];
-  const contexte = { d, tous, groupe, bus: direBus(d, flux, moi) };
+  const contexte = { d, tous, groupe, mien: q, bus: direBus(d, flux, moi) };
   const couches = [...(Object.keys(COUCHES) as Exclude<Couche, "bus">[]).filter((c) => c === "air" || d.vie), ...(vehicules.length ? ["bus" as const] : [])];
 
   return (
@@ -194,17 +223,9 @@ function Contenu({ d, voix, relire }: { d: Infos; voix: Voix; relire: () => void
               <>
                 <h1 ref={haut} tabIndex={-1}>Où habitez-vous ?</h1>
                 <p className="ou">Touchez votre quartier.</p>
-                <ul className="choix">
-                  {tous.map((x) => (
-                    <li key={x.nom}>
-                      <button className="gros" onClick={() => prendre(x.nom)}><Visage niveau={x.pm25 == null ? null : niveau(x.pm25)} />{x.nom}</button>
-                    </li>
-                  ))}
-                  {situable && (
-                    <li><button className="gros situer" onClick={trouver} disabled={cherche}><Icone nom="ici" />{cherche ? "Recherche…" : "Trouver mon quartier"}</button></li>
-                  )}
-                </ul>
+                {situable && <button className="gros situer" onClick={trouver} disabled={cherche}><Icone nom="ici" />{cherche ? "Recherche…" : "Trouver mon quartier"}</button>}
                 <p role="status" className="conseil">{message}</p>
+                {d.vie ? [...lointains].sort((a, b) => Number(/^Sousse/.test(b.nom)) - Number(/^Sousse/.test(a.nom))).map((z) => <Choix key={z.nom} titre={z.nom} liste={tous.filter((x) => x.zone === z.nom)} prendre={prendre} />) : <Choix liste={tous} prendre={prendre} />}
               </>
             )}
           </section>
@@ -219,7 +240,7 @@ function Contenu({ d, voix, relire }: { d: Infos; voix: Voix; relire: () => void
           </section>
         </div>
         <section className="sur-la-carte" id="carte" ref={carte}>
-          <h2>La carte de Sousse</h2>
+          <h2>La carte du Grand Sousse</h2>
           <div className="couches" role="group" aria-label="Ce que montre la carte">
             {couches.map((c) => (
               <button key={c} aria-pressed={c === couche} onClick={() => setCouche(c)}>
@@ -228,16 +249,17 @@ function Contenu({ d, voix, relire }: { d: Infos; voix: Voix; relire: () => void
             ))}
           </div>
           <p>{couche === "bus" ? "Voici où les bus et les navettes ont été vus." : COUCHES[couche].phrase}</p>
-          <CarteSimple titre="Carte de Sousse" couche={couche} quartiers={tous} choix={touche} choisir={setTouche} vehicules={vehicules} flux={flux} moi={moi} />
+          <CarteSimple titre="Carte de Sousse" couche={couche} quartiers={couche === "bus" ? lointains : montres} choix={touche} choisir={toucher} reculer={zone ? reculer : undefined} vehicules={vehicules} flux={flux} moi={moi} />
           {couche !== "bus" && <Legende couche={couche} />}
           <div className="explique" aria-live="polite">
             {couche === "bus" ? contexte.bus.map((b, i) => <p key={i}>{b}</p>)
               : vu ? (
                 <>
-                  {expliquer(couche, vu, tous).map((p, i) => <p key={i} className={i ? undefined : "forte"}>{p}</p>)}
+                  {expliquer(couche, vu, memeNiveau).map((p, i) => <p key={i} className={i ? undefined : "forte"}>{p}</p>)}
+                  {zone && vu.nom === zone && <p>La carte montre maintenant ses quartiers. Touchez-en un.</p>}
                   <div className="suites">
-                    <Ecouter voix={voix} phrases={expliquer(couche, vu, tous)} />
-                    {vu !== q && <button onClick={() => prendre(vu.nom)}>C’est mon quartier</button>}
+                    <Ecouter voix={voix} phrases={expliquer(couche, vu, memeNiveau)} />
+                    {vu !== q && tous.includes(vu) && <button onClick={() => prendre(vu.nom)}>C’est mon quartier</button>}
                   </div>
                 </>
               ) : <p className="forte">Touchez un quartier sur la carte : nous vous expliquons sa couleur.</p>}

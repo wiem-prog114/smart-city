@@ -56,7 +56,7 @@ export function expliquer(couche: Exclude<Couche, "bus">, q: Quartier, tous: Qua
   const autres = tous.flatMap((x) => (couche === "air" && x.estime ? [] : c.valeur(x) ?? []));
   const place = !(couche === "air" && q.estime) && autres.length > 1
     ? v === Math.max(...autres) ? "le plus" : v === Math.min(...autres) ? "le moins" : "" : "";
-  const parmi = " des quartiers mesurés";
+  const parmi = " des lieux mesurés";
   if (couche === "air") return [
     `${q.nom} : l’air est ${MOT_AIR[niveau(v)]}. ${q.estime ? "Aucun appareil n’y a mesuré l’air : c’est une estimation, d’après les quartiers voisins." : v <= 15
       ? "Il y a peu de poussières, moins que la limite conseillée pour la santé."

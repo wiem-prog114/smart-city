@@ -29,7 +29,7 @@ LIEUX = {
     "Boujaafar": (35.8350, 10.6385), "Jawhara": (35.8270, 10.6070), "Hôpital Sahloul": (35.8370, 10.5900),
     "Riadh": (35.7958, 10.5960), "Zone industrielle": (35.7900, 10.6550), "Sahloul": (35.8360, 10.5950),
 }
-# Boucle de chaque véhicule, et sa dernière position dans les données de démonstration.
+# Boucle de chaque véhicule, et un point de départ (positions.py le remplace ensuite).
 LIGNES = {
     "241 TU 3100": ((35.83870, 10.64158), ["Boujaafar", "Gare de Sousse", "Bab Bhar", "Port de Sousse"]),
     "241 TU 3101": ((35.80532, 10.59185), ["Riadh", "Zone industrielle", "Port de Sousse", "Jawhara"]),

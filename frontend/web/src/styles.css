@@ -249,17 +249,17 @@ button.lien:hover { text-decoration-thickness: 3px; }
 .large::before, .large::after { content: ""; margin: auto; }
 .large h1 { font-size: clamp(2rem, 3.15vw, 3.1rem); font-weight: 660; line-height: 1.03; letter-spacing: -0.02em; }
 .large .constat { margin-top: 16px; font-size: 1.08rem; max-width: 36ch; }
-.large h2 { margin: 34px 0 8px; font-size: 1rem; font-stretch: 100%; letter-spacing: 0; }
+.large h2 { margin: 22px 0 6px; font-size: 1rem; font-stretch: 100%; letter-spacing: 0; }
 .large .note { margin-top: 12px; color: var(--sur-mer-2); }
 .large .lien { align-self: flex-start; margin-top: 10px; }
 .large .vide { background: var(--page); margin-top: 12px; }
 .zones button {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 5px 12px;
+  gap: 3px 12px;
   width: calc(100% + 20px);
   margin-left: -10px;
-  padding: 9px 10px;
+  padding: 5px 10px;
   text-align: left;
   border: 0;
 }
@@ -267,7 +267,7 @@ button.lien:hover { text-decoration-thickness: 3px; }
 .zones button[aria-pressed="true"] { background: var(--choix); color: #0b2a35; }
 .repere-oms { position: relative; height: 20px; font-size: 0.8rem; color: var(--sur-mer-2); }
 .repere-oms span { position: absolute; left: var(--oms); transform: translateX(-50%); white-space: nowrap; }
-.zones .piste { position: relative; grid-column: 1 / -1; height: 12px; }
+.zones .piste { position: relative; grid-column: 1 / -1; height: 8px; }
 .zones .barre { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; }
 .zones .piste::after { content: ""; position: absolute; top: -5px; bottom: -5px; left: var(--oms); width: 2px; background: var(--encre); }
 .zones button[aria-pressed="true"] .piste::after { background: #0b2a35; }
@@ -656,7 +656,10 @@ th code { display: block; font-weight: 400; font-size: 0.72rem; color: var(--enc
   .formes { grid-template-columns: 1fr 1fr; gap: 28px 0; }
   .repere-zone { font-size: 0.82rem; }
   .repere-zone span, .repere-zone.a-droite span { right: auto; left: 0; bottom: 30px; padding: 3px 8px; transform: translateX(-50%); }
-  .air { grid-template-columns: 1fr; grid-template-rows: 56svh auto; height: auto; }
+  .repere-zone.a-droite span { transform: translateX(-18%); }
+  .repere-estime span { bottom: 48px; }
+  .repere-estime small { display: none; }
+  .air { grid-template-columns: 1fr; grid-template-rows: max(56svh, 480px) auto; height: auto; }
   .large { padding: 28px var(--marge) 32px; }
 }
 @media (max-width: 860px) {

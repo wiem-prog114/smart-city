@@ -139,12 +139,13 @@ export interface Infos {
   vie?: { [C in keyof LignesVie]: { lignes: LignesVie[C][] } } | null;
 }
 export interface LignesVie {
-  quartiers: { arrondissement: string; latitude: number; longitude: number };
-  chaleur: { arrondissement: string; temperature: number; maximum_24h: number };
-  passages: { arrondissement: string; code_grandeur: "DEBIT" | "PIETONS"; par_heure: number; heure_pointe: number };
-  dechets: { arrondissement: string; remplissage_pct: number; bacs: number };
-  electricite: { arrondissement: string; puissance: number };
-  eclairage: { arrondissement: string; lux_nuit: number };
+  secteurs: { secteur: string; arrondissement: string; latitude: number; longitude: number };
+  air: { secteur: string; pm25: number | null; estime: boolean };
+  chaleur: { secteur: string; temperature: number; maximum_24h: number };
+  passages: { secteur: string; code_grandeur: "DEBIT" | "PIETONS"; par_heure: number; heure_pointe: number };
+  dechets: { secteur: string; remplissage_pct: number; bacs: number };
+  electricite: { secteur: string; puissance: number };
+  eclairage: { secteur: string; lux_nuit: number };
   consultations: { intitule: string; date_consultation: string; participants: number };
   durees: { origine: string; destination: string; trajets: number; duree_min: number };
   departs: { origine: string; destination: string; date_depart: string; type: string };

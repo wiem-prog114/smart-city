@@ -24,7 +24,7 @@ from shapely.ops import linemerge
 
 LON0, LAT0 = 10.637, 35.825
 KX, KY = 111320 * math.cos(math.radians(LAT0)), 110950
-OUEST, SUD, EST, NORD = 10.50, 35.745, 10.74, 35.905
+OUEST, SUD, EST, NORD = 10.50, 35.745, 10.74, 35.985
 SORTIE = Path(__file__).resolve().parents[1] / "public" / "carte" / "sousse.json"
 
 

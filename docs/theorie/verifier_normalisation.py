@@ -42,8 +42,11 @@ RELATIONS = {
     # Extension (sql/09_regles_avancees.sql)
     "compatibilite": ("code_grandeur type_capteur", []),
     "historique_statut": ("uuid_capteur periode statut", [("uuid_capteur periode", "statut")]),
+    # Vrais quartiers (sql/11_vie_quotidienne.sql) : le nom est une seconde clé.
+    "secteur": ("code_secteur nom code_arrondissement latitude longitude",
+                [("code_secteur", "nom code_arrondissement latitude longitude"), ("nom", "code_secteur")]),
 }
-EXTENSION = {"compatibilite", "historique_statut"}
+EXTENSION = {"compatibilite", "historique_statut", "secteur"}
 
 # Tables à ne pas faire : chacune viole une forme normale différente.
 CONTRE_EXEMPLES = {

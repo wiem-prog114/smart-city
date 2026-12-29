@@ -196,31 +196,33 @@ def vie_presente(conn) -> bool:
         return bool(cur.fetchone()[0])
 
 
-def quartiers(conn) -> pd.DataFrame:
-    return _lire(conn, "SELECT arrondissement, latitude, longitude FROM vie.v_quartiers ORDER BY arrondissement")
+def secteurs(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT secteur, arrondissement, latitude, longitude FROM vie.v_secteurs ORDER BY secteur")
+
+
+def air(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT secteur, pm25, estime FROM vie.v_air ORDER BY secteur")
 
 
 def chaleur(conn) -> pd.DataFrame:
-    return _lire(conn, "SELECT arrondissement, temperature, maximum_24h FROM vie.v_chaleur "
-                       "ORDER BY temperature DESC, arrondissement")
+    return _lire(conn, "SELECT secteur, temperature, maximum_24h FROM vie.v_chaleur ORDER BY secteur")
 
 
 def passages(conn) -> pd.DataFrame:
-    return _lire(conn, "SELECT arrondissement, code_grandeur, par_heure, heure_pointe FROM vie.v_passages "
-                       "ORDER BY code_grandeur, par_heure DESC, arrondissement")
+    return _lire(conn, "SELECT secteur, code_grandeur, par_heure, heure_pointe FROM vie.v_passages "
+                       "ORDER BY code_grandeur, secteur")
 
 
 def dechets(conn) -> pd.DataFrame:
-    return _lire(conn, "SELECT arrondissement, remplissage_pct, bacs FROM vie.v_dechets "
-                       "ORDER BY remplissage_pct DESC, arrondissement")
+    return _lire(conn, "SELECT secteur, remplissage_pct, bacs FROM vie.v_dechets ORDER BY secteur")
 
 
 def electricite(conn) -> pd.DataFrame:
-    return _lire(conn, "SELECT arrondissement, puissance FROM vie.v_electricite ORDER BY puissance DESC, arrondissement")
+    return _lire(conn, "SELECT secteur, puissance FROM vie.v_electricite ORDER BY puissance DESC, secteur")
 
 
 def eclairage(conn) -> pd.DataFrame:
-    return _lire(conn, "SELECT arrondissement, lux_nuit FROM vie.v_eclairage ORDER BY arrondissement")
+    return _lire(conn, "SELECT secteur, lux_nuit FROM vie.v_eclairage ORDER BY secteur")
 
 
 def consultations(conn) -> pd.DataFrame:
