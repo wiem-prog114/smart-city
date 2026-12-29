@@ -27,9 +27,12 @@ export function Air({ d, choix, choisir, prouver, theme }: Props) {
   const mesures = d.sources.carte.lignes;
   const pire = zones[0];
   const zone = choix ? zones.find((z) => z.arrondissement === choix) : pire;
+  const estimations = d.pilotage?.estimation.lignes ?? [];
   const sansMesure = d.sources.dispo.lignes.filter(
-    (a) => !zones.some((z) => z.arrondissement === a.arrondissement),
+    (a) => !zones.some((z) => z.arrondissement === a.arrondissement) && !estimations.some((e) => e.arrondissement === a.arrondissement),
   );
+  const erreurs = (d.pilotage?.validation.lignes ?? []).flatMap((v) => v.erreur ?? []);
+  const estimees = estimations.filter((e) => e.pm25_estime != null && (!choix || choix === e.arrondissement));
   const echelle = Math.max(REPERE_OMS * 1.3, pire?.pm25_moyen ?? 0);
 
   let titre: string;
@@ -40,7 +43,11 @@ export function Air({ d, choix, choisir, prouver, theme }: Props) {
 
   return (
     <section id="air" className="air">
-      <Carte {...{ mesures, zones, choix, choisir, theme, survol, survoler }} />
+      <Carte
+        {...{ mesures, zones, choix, choisir, theme, survol, survoler, estimations }}
+        vehicules={d.pilotage?.vehicules.lignes ?? []}
+        maintenant={d.charge_le}
+      />
       <div className="large">
         <h1>{titre.replace("Sousse ", "Sousse\u00a0")}</h1>
         {zone && (
@@ -90,7 +97,13 @@ export function Air({ d, choix, choisir, prouver, theme }: Props) {
             </p>
           </>
         )}
-        <BoutonPreuves titre="pollution PM2.5" sources={["zones", "carte"]} prouver={prouver} />
+        {estimees.map((e) => (
+          <p key={e.arrondissement} className="note estimation">
+            <strong>Rien n’est mesuré à {e.arrondissement}.</strong> Estimation d’après les zones voisines : {pm25(e.pm25_estime)}
+            {erreurs.length > 1 && `, avec une erreur de ${decimal(Math.min(...erreurs))} à ${decimal(Math.max(...erreurs))} là où on peut la vérifier`}.
+          </p>
+        ))}
+        <BoutonPreuves titre="pollution PM2.5" sources={["zones", "carte", ...(d.pilotage ? (["estimation", "validation", "vehicules"] as const) : [])]} prouver={prouver} />
       </div>
     </section>
   );

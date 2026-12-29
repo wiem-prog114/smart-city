@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CleSource } from "../types";
 import { type FichiersSql, lireModele, tablesLues } from "./modele";
+import { Extension, Volume } from "./Extension";
+import { ANALYSES } from "./extension";
 import { Normalisation, Performance } from "./Theorie";
 import { PanneauSchema, sqlDe } from "./PanneauSchema";
 import { Equipe, Refus } from "./Regles";
@@ -47,6 +49,7 @@ export function Base() {
     if (s && s.genre !== "lien" && !(s.genre === "table" && TABLES[s.nom]!.entite)) setRelationnel(true);
     const adresse = new URL(location.href);
     for (const g of Object.keys(GENRES)) adresse.searchParams.delete(g);
+    adresse.searchParams.delete("analyse");
     if (s) adresse.searchParams.set(s.genre, s.nom);
     adresse.hash = "";
     history.replaceState(null, "", adresse);
@@ -131,8 +134,22 @@ export function Base() {
           <h2>Sept fois moins de lectures</h2>
           <p className="constat">Un index partiel et couvrant ramène la carte de 80 blocs lus à 12.</p>
         </header>
-        <div className="figure"><Performance modele={modele} /></div>
+        <div className="figure">
+          <Performance modele={modele} />
+          {modele.extension && <Volume />}
+        </div>
       </section>
+
+      {modele.extension && (
+        <section id="extension" className="bloc fond">
+          <header>
+            <h2>Au-delà du sujet</h2>
+            <p className="constat">2 relations, 9 règles, 4 index et {ANALYSES.length} analyses de plus, sans toucher aux {modele.tables.length} premières tables ni aux six vues du contrat.</p>
+            <p className="note">Raisonnement et limites : docs/theorie/extension.md. SQL : sql/09 et sql/10.</p>
+          </header>
+          <div className="figure"><Extension sql={modele.extension} /></div>
+        </section>
+      )}
 
       <footer className="pied">Schéma, règles et requêtes lus dans le dossier sql/ du dépôt.</footer>
     </>

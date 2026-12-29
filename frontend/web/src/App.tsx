@@ -7,10 +7,11 @@ import { Muets, Parc } from "./blocs/Capteurs";
 import { Citoyens, Trajets } from "./blocs/Classements";
 import { Indicateurs } from "./blocs/Indicateurs";
 import { Couts } from "./blocs/Maintenance";
+import { Episodes, Visites } from "./blocs/Pilotage";
 import { Preuves } from "./blocs/Preuves";
 import { Profil } from "./blocs/Profil";
-import { dateHeure, heure, kgCo2, mois, pluriel, pm25, tnd, typographier } from "./format";
-import type { CleSource, Tableau } from "./types";
+import { dateHeure, heure, kgCo2, mois, numeroCapteur, pluriel, pm25, tnd, typographier } from "./format";
+import type { Cle, Tableau } from "./types";
 
 type VuePage = "tableau" | "base";
 const SECTIONS: Record<VuePage, [string, string][]> = {
@@ -27,6 +28,7 @@ const SECTIONS: Record<VuePage, [string, string][]> = {
     ["equipe", "Équipes"],
     ["normalisation", "Normalisation"],
     ["index", "Index"],
+    ["extension", "Extension"],
   ],
 };
 
@@ -104,7 +106,7 @@ export function App() {
   const { donnees: d, erreur, enCours, actualiser } = useTableau();
   const [choixBrut, choisir] = useChoix();
   const [theme, basculer] = useTheme();
-  const [preuves, setPreuves] = useState<CleSource[] | null>(null);
+  const [preuves, setPreuves] = useState<Cle[] | null>(null);
   const arrondissements = d?.sources.dispo.lignes.map((a) => a.arrondissement) ?? [];
   // Une adresse peut nommer un arrondissement qui n'existe pas.
   const choix = choixBrut && arrondissements.includes(choixBrut) ? choixBrut : null;
@@ -188,7 +190,8 @@ export function App() {
           fermer={() => setPreuves(null)}
           expliquer={(cle) => {
             setPreuves(null);
-            ouvrir("base", { requete: cle });
+            if (cle in d.sources) ouvrir("base", { requete: cle });
+            else ouvrir("base", { analyse: cle });
           }}
         />
       )}
@@ -200,7 +203,7 @@ interface PropsContenu {
   d: Tableau;
   choix: string | null;
   choisir: (zone: string | null) => void;
-  prouver: (cles: CleSource[]) => void;
+  prouver: (cles: Cle[]) => void;
   theme: string;
 }
 
@@ -222,6 +225,11 @@ function Contenu({ d, choix, choisir, prouver, theme }: PropsContenu) {
       ]
     : null;
   const inactifs = dispo.reduce((n, a) => n + a.total - a.actifs, 0);
+  const p = d.pilotage;
+  const episodes = filtrer(p?.episodes.lignes ?? []);
+  const pire = episodes[0];
+  const mesurees = filtrer(s.zones.lignes).map((z) => z.arrondissement);
+  const visites = filtrer(p?.priorite.lignes ?? []);
   const premier = s.citoyens.lignes[0];
   const trajet = s.trajets.lignes[0];
 
@@ -239,6 +247,20 @@ function Contenu({ d, choix, choisir, prouver, theme }: PropsContenu) {
       >
         {profil.length ? <Profil heures={profil} /> : <Vide>{typographier(d.messages.sans_pm25_7j)}</Vide>}
       </Bloc>
+
+      {p && mesurees.length > 0 && (
+        <Bloc
+          titre="Épisodes de pollution, 7 jours"
+          constat={pire && (pire.duree_h >= 168
+            ? <>{pire.arrondissement} dépasse 25 µg/m³ sans interruption depuis au moins 7 jours.</>
+            : <>{pire.arrondissement} a dépassé 25 µg/m³ pendant {pire.duree_h} h d’affilée.</>)}
+          note="Heures consécutives où la moyenne de la zone dépasse 25 µg/m³, seuil choisi comme repère."
+          sources={["episodes"]}
+          prouver={prouver}
+        >
+          <Episodes lignes={episodes} zones={mesurees} maintenant={d.charge_le} fuseau={d.fuseau} />
+        </Bloc>
+      )}
 
       <Bloc
         id="capteurs"
@@ -260,6 +282,18 @@ function Contenu({ d, choix, choisir, prouver, theme }: PropsContenu) {
       >
         {muets.length ? <Muets lignes={muets} fuseau={d.fuseau} /> : <Vide>Aucun capteur actif muet{dansLeFiltre} : tous ont émis dans les 24 h.</Vide>}
       </Bloc>
+
+      {p && visites.length > 0 && (
+        <Bloc
+          titre="Quel capteur visiter d’abord"
+          constat={<>Le capteur {numeroCapteur(visites[0]!.uuid_capteur)} arrive en tête{dansLeFiltre}, avec {visites[0]!.score} points sur 100.</>}
+          note="Trois questions de l’AMDEC (gravité, occurrence, détection), plus l’ancienneté de la visite. Les poids sont une hypothèse : le score propose, un technicien décide."
+          sources={["priorite"]}
+          prouver={prouver}
+        >
+          <Visites lignes={visites} />
+        </Bloc>
+      )}
 
       <Bloc
         id="maintenance"

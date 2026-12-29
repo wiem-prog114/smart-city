@@ -5,7 +5,8 @@ Puis http://localhost:8501
 
 Il fait trois choses, et n'a aucune requête SQL à lui :
 - GET /api/tableau : les neuf sources de db.py en JSON, avec le texte SQL
-  réellement exécuté par db.py et sa durée ;
+  réellement exécuté par db.py et sa durée, plus celles de l'extension
+  « pilotage » si elle est chargée dans la base ;
 - GET /api/sql : le texte des fichiers de sql/, que la page « Base de données »
   analyse et explique ;
 - le reste : l'interface React compilée (web/dist) et le fond de carte.
@@ -50,10 +51,20 @@ SOURCES = {
     "couts": "cout_economie_mois",
 }
 
+# Extension facultative (sql/09 et 10). Absente, le tableau de bord s'en passe.
+PILOTAGE = {
+    "vehicules": "positions_actuelles",
+    "episodes": "episodes_pollution",
+    "priorite": "priorite_maintenance",
+    "estimation": "zones_sans_sonde",
+    "validation": "validation_estimation",
+}
+
 # Fichiers expliqués par la page « Base de données ». Lus à chaque demande : la
 # page suit le dépôt, elle n'en garde pas de copie.
 DOSSIER_SQL = RACINE.parent / "sql"
 FICHIERS_SQL = ("01_schema", "02_constraints", "04_views", "06_indexes", "07_analyses", "tests")
+FICHIERS_EXTENSION = ("09_regles_avancees", "10_analyses_avancees")
 
 # Windows peut associer .js à text/plain dans le registre : le navigateur
 # refuserait alors les modules de l'interface.
@@ -73,7 +84,7 @@ def en_json(valeur):
 
 
 def lire_tout() -> dict:
-    """Lit les neuf sources sur une même connexion."""
+    """Lit les neuf sources, et l'extension si elle est chargée, sur une même connexion."""
     executees: list[str] = []
 
     class CurseurTrace(Curseur):
@@ -81,22 +92,27 @@ def lire_tout() -> dict:
             executees.append(requete)
             return super().execute(requete, parametres)
 
+    def lire(fonction: str) -> tuple[pd.DataFrame, dict]:
+        executees.clear()
+        debut = time.perf_counter()
+        df = getattr(db, fonction)(conn)
+        return df, {
+            "lignes": [{c: en_json(v) for c, v in ligne.items()}
+                       for ligne in df.astype(object).to_dict("records")],
+            "sql": ";\n\n".join(executees),
+            "duree_ms": round((time.perf_counter() - debut) * 1000, 1),
+        }
+
     conn = db.connecter()
     try:
         conn.cursor_factory = CurseurTrace
         sources = {}
         for cle, fonction in SOURCES.items():
-            executees.clear()
-            debut = time.perf_counter()
-            df = getattr(db, fonction)(conn)
-            sources[cle] = {
-                "lignes": [{c: en_json(v) for c, v in ligne.items()}
-                           for ligne in df.astype(object).to_dict("records")],
-                "sql": ";\n\n".join(executees),
-                "duree_ms": round((time.perf_counter() - debut) * 1000, 1),
-            }
+            df, sources[cle] = lire(fonction)
             if cle == "dispo":
                 taux_global = db.taux_global(df)
+        pilotage = ({cle: lire(fonction)[1] for cle, fonction in PILOTAGE.items()}
+                    if db.pilotage_present(conn) else None)
     finally:
         conn.close()
     return {
@@ -109,6 +125,7 @@ def lire_tout() -> dict:
             "sans_pm25_7j": db.MESSAGE_SANS_PM25_7J,
         },
         "sources": sources,
+        "pilotage": pilotage,
     }
 
 
@@ -149,8 +166,9 @@ def tableau(actualiser: bool = False):
 
 @app.get("/api/sql")
 def fichiers_sql():
+    noms = [*FICHIERS_SQL, *(n for n in FICHIERS_EXTENSION if (DOSSIER_SQL / f"{n}.sql").exists())]
     return JSONResponse({nom: (DOSSIER_SQL / f"{nom}.sql").read_text(encoding="utf-8")
-                         for nom in FICHIERS_SQL}, headers={"Cache-Control": "no-store"})
+                         for nom in noms}, headers={"Cache-Control": "no-store"})
 
 
 app.mount("/carte", StaticFiles(directory=RACINE / "web" / "public" / "carte"))

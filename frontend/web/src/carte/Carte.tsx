@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { decimal, numeroCapteur, pluriel, pm25 } from "../format";
-import type { Mesure, Zone } from "../types";
+import { decimal, ilYA, numeroCapteur, pluriel, pm25 } from "../format";
+import type { Estimation, Mesure, Vehicule, Zone } from "../types";
 import { cadrer, ECHELLE_CAPTEURS, interpoler, limiter, projeter, type Point, type Vue } from "./projection";
 import { dessinerChaleur, dessinerFond, dessinerGrains, dessinerRues, type Fond, preparer, semer, type Traces } from "./rendu";
 
 /** Coins de la vue d'ensemble : la mer rejoint le panneau sur grand écran, les zones remplissent un petit. */
-const VILLE_LARGE: Point[] = [{ x: -6000, y: -5200 }, { x: 4400, y: 5500 }];
-const VILLE_ETROITE: Point[] = [{ x: -5200, y: -5300 }, { x: 1800, y: 6000 }];
+const VILLE_LARGE: Point[] = [{ x: -6000, y: -6500 }, { x: 4400, y: 5700 }];
+const VILLE_ETROITE: Point[] = [{ x: -5200, y: -6700 }, { x: 1800, y: 6200 }];
 const DUREE_VOL = 1100;
 const DUREE_ARRIVEE = 1800;
 const mouvementReduit = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -17,12 +17,16 @@ interface Props {
   /** Arrondissement choisi, ou null pour toute la ville. */
   choix: string | null;
   choisir: (zone: string | null) => void;
+  /** Extension : dernières positions et zones sans sonde (vides si elle est absente). */
+  vehicules: Vehicule[];
+  estimations: Estimation[];
+  maintenant: string;
   theme: string;
   survol: string | null;
   survoler: (zone: string | null) => void;
 }
 
-export function Carte({ mesures, zones, choix, choisir, theme, survol, survoler }: Props) {
+export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, maintenant, theme, survol, survoler }: Props) {
   const cadre = useRef<HTMLDivElement>(null);
   const toileFond = useRef<HTMLCanvasElement>(null);
   const toileRues = useRef<HTMLCanvasElement>(null);
@@ -35,6 +39,8 @@ export function Carte({ mesures, zones, choix, choisir, theme, survol, survoler 
   const [vue, setVue] = useState<Vue | null>(null);
   const [enVol, setEnVol] = useState(false);
   const [thermique, setThermique] = useState(false);
+  const [flotte, setFlotte] = useState(true);
+  const [plaque, setPlaque] = useState<string | null>(null);
   const [fond, setFond] = useState<"attente" | "pret" | "absent">("attente");
 
   const capteurs = useMemo(
@@ -103,13 +109,15 @@ export function Carte({ mesures, zones, choix, choisir, theme, survol, survoler 
       ? cadrer(points, taille.l, taille.h, Math.min(taille.l, taille.h) * 0.3, 0.9)
       : cadrer(taille.l > 700 ? VILLE_LARGE : VILLE_ETROITE, taille.l, taille.h, 0, 1);
   }, [choix, capteurs, taille]);
-  const choixPrecedent = useRef(choix);
+  const precedent = useRef<{ choix: string | null; taille: typeof taille } | null>(null);
   useEffect(() => {
     if (!cible) return;
-    if (choixPrecedent.current !== choix) volerVers(cible);
-    else poser(cible);
-    choixPrecedent.current = choix;
-  }, [cible, choix, poser, volerVers]);
+    const p = precedent.current;
+    precedent.current = { choix, taille };
+    if (p && p.choix !== choix) volerVers(cible);
+    else if (p?.taille !== taille) poser(cible);
+    // Sinon, seules les données ont été relues : la vue choisie à la main reste en place.
+  }, [cible, choix, taille, poser, volerVers]);
 
   useEffect(() => {
     if (vue && traces.current) dessinerFond(toileFond.current!, taille.l, taille.h, vue, traces.current);
@@ -262,6 +270,35 @@ export function Carte({ mesures, zones, choix, choisir, theme, survol, survoler 
           ))}
         </ul>
       )}
+      {vue && !detail &&
+        estimations.map((e) => e.pm25_estime != null && (
+          <p key={e.arrondissement} className="repere-estime" style={ecran(projeter(e.longitude, e.latitude))}>
+            <span>
+              <b>{e.arrondissement.replace("Sousse ", "")}</b> ≈ {decimal(e.pm25_estime)}
+              <small>estimé, sans mesure</small>
+            </span>
+          </p>
+        ))}
+      {vue && flotte &&
+        vehicules.map((v) => (
+          <button
+            key={v.plaque}
+            className="vehicule"
+            style={ecran(projeter(v.longitude, v.latitude))}
+            aria-expanded={plaque === v.plaque}
+            aria-label={`${v.type} ${v.plaque}, position reçue ${ilYA(v.instant, maintenant)}`}
+            onClick={() => setPlaque(plaque === v.plaque ? null : v.plaque)}
+            onKeyDown={(e) => e.key === "Escape" && setPlaque(null)}
+            onBlur={() => setPlaque(null)}
+          >
+            <i />
+            <span>
+              <b>{v.type}</b>
+              {v.plaque}, {v.energie}
+              <small>{ilYA(v.instant, maintenant)}</small>
+            </span>
+          </button>
+        ))}
       <div className="outils-carte">
         <button onClick={() => zoomer(1.7)} aria-label="Rapprocher la carte">+</button>
         <button onClick={() => zoomer(1 / 1.7)} aria-label="Éloigner la carte">−</button>
@@ -269,6 +306,11 @@ export function Carte({ mesures, zones, choix, choisir, theme, survol, survoler 
           <button aria-pressed={!thermique} onClick={() => setThermique(false)}>Grains</button>
           <button aria-pressed={thermique} onClick={() => setThermique(true)}>Thermique</button>
         </div>
+        {vehicules.length > 0 && (
+          <button className="flotte" aria-label="Véhicules" aria-pressed={flotte} onClick={() => setFlotte(!flotte)}>
+            <i /><span>Véhicules</span>
+          </button>
+        )}
         {(choix || detail) && (
           <button className="ville" onClick={() => (choix ? choisir(null) : cible && volerVers(cible))}>
             Toute la ville

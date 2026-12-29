@@ -4,9 +4,10 @@ Interface **React** (TypeScript, Vite) en **lecture seule** sur la base de Q9. E
 
 ```text
 PostgreSQL ── db.py ── app.py (FastAPI) ── /api/tableau ── web/ (React)
+sql/*.sql ──────────── app.py ──────────── /api/sql ───────── page « Base de données »
 ```
 
-`db.py` n'a pas changé : lui seul contient des requêtes. Il lit les six vues du [contrat](../docs/contrat_vues.md) et les trois requêtes de [`sql/07_analyses.sql`](../sql/07_analyses.sql), lues directement dans ce fichier, dans une session `default_transaction_read_only`. `app.py` transforme ses résultats en JSON et sert l'interface compilée.
+`db.py` est le seul fichier qui contient des requêtes. Il lit les six vues du [contrat](../docs/contrat_vues.md) et les trois requêtes de [`sql/07_analyses.sql`](../sql/07_analyses.sql), lues directement dans ce fichier, dans une session `default_transaction_read_only`. Si l'extension (`sql/09` et `10`) est chargée, il lit aussi cinq sources du schéma `pilotage` ; sinon, leurs blocs n'apparaissent pas. `app.py` transforme ses résultats en JSON et sert l'interface compilée.
 
 ## Installation
 
@@ -54,18 +55,18 @@ Ajoutez ensuite la ligne `localhost:5433:*:smartcity_lecture:MOT_DE_PASSE` à `%
 python frontend/app.py
 ```
 
-L'application s'ouvre sur <http://localhost:8501> (autre port : `$env:PORT = '8600'`). Elle n'écoute que sur le poste local. Elle fonctionne **sans Internet** : polices et fond de carte sont dans le dépôt. Les données sont mises en cache pendant 60 s. Le bouton **Actualiser** relit la base immédiatement, et l'heure du dernier chargement est affichée en heure de Tunis, en bas de page.
+L'application s'ouvre sur <http://localhost:8501> (autre port : `$env:PORT = '8600'`). Elle n'écoute que sur le poste local. Elle fonctionne **sans Internet** : polices et fond de carte sont dans le dépôt. Les données sont mises en cache pendant 60 s. La page relit la base chaque minute tant que son onglet est visible ; le bouton **Actualiser** la relit immédiatement, et l'heure du dernier chargement est affichée en heure de Tunis, en bas de page.
 
 ## Fraîcheur des données
 
 Les données de démonstration de `sql/03_data.sql` sont **datées au moment du chargement** (relevés PM2.5 sur les heures qui précèdent `now()`), alors que les vues ne retiennent que les mesures des dernières 24 h. Une base chargée la veille n'a donc presque plus de relevés récents. L'application ne comble pas ce vide. Elle affiche les états vides tels quels :
 
 - carte et zones les plus polluées sans données : « Aucune mesure PM2.5 dans les dernières 24 h… », aucun point sur la carte ; l'indicateur « zone la plus polluée » affiche « — » ;
-- arrondissement filtré sans mesure (par exemple Sousse Nord, équipé mais sans relevé avant l'ETL de démo) : « Sousse Nord n'a pas de mesure récente » ;
+- arrondissement filtré sans mesure (par exemple Sousse Nord, équipé mais sans relevé avant l'ETL de démo) : « Sousse Nord n’a pas de mesure récente » ;
 - tableau ou analyse sans ligne : un message explicite à la place du tableau ;
 - `v_predictif_mois` à (0, 0) : ce n'est pas un état vide, les indicateurs affichent 0 et 0 TND.
 
-Pour retrouver des données fraîches, relancez [`lancer.ps1`](../README.md#démarrage-rapide) depuis la racine du dépôt. Le script reconstruit `smart_city_demo`, la contrôle, charge par l'ETL des relevés PM2.5 récents de Sousse Nord, puis ouvre l'application en `smartcity_lecture`. Tant que sa dernière étape lance encore `streamlit`, utilisez `-SansApp`, puis `python frontend/app.py` :
+Pour retrouver des données fraîches, relancez [`lancer.ps1`](../README.md#démarrage-rapide) depuis la racine du dépôt. Le script reconstruit `smart_city_demo`, la contrôle, charge par l'ETL des relevés PM2.5 récents de Sousse Nord, puis ouvre l'application en `smartcity_lecture`. Si sa dernière étape lance encore `streamlit`, utilisez `-SansApp`, puis `python frontend/app.py` :
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\lancer.ps1 -SansApp
@@ -79,7 +80,7 @@ Chaque question de [`sql/05_queries.sql`](../sql/05_queries.sql) correspond à u
 
 | # | Question | Vue | Affichage |
 |---|---|---|---|
-| 1 | Zones les plus polluées (PM2.5, 24 h) | `v_zones_polluees`, `v_carte_pollution` | Carte de Sousse où chaque capteur sème un grain par 0,1 µg/m³ ; classement avec le repère OMS de 15 µg/m³ ; un clic sur une zone montre ses capteurs un par un ; indicateur « zone la plus polluée » |
+| 1 | Zones les plus polluées (PM2.5, 24 h) | `v_zones_polluees`, `v_carte_pollution` | Carte de Sousse où chaque capteur sème un grain par 0,1 µg/m³, ou carte thermique au choix ; classement avec le repère OMS de 15 µg/m³ ; un clic sur une zone montre ses capteurs un par un ; indicateur « zone la plus polluée » |
 | 2 | Disponibilité par arrondissement | `v_disponibilite` | Un point par capteur, plein s'il est actif (un taux `NULL` s'affiche « — », pas 0 %) ; indicateur de disponibilité globale = Σ actifs / Σ total |
 | 3 | Citoyens les plus engagés | `v_citoyens_engages` | Classement du top 10, dans l'ordre de la vue |
 | 4 | Maintenance prédictive du mois | `v_predictif_mois` | Indicateurs : nombre d'interventions et économie **estimée** en TND |
@@ -90,11 +91,30 @@ La page présente aussi les trois requêtes de `07_analyses.sql` :
 - les capteurs actifs sans relevé depuis 24 h, avec la durée de silence en heures et minutes ;
 - le coût comparé à l'économie estimée, mois par mois.
 
+Avec l'extension (`sql/10_analyses_avancees.sql`), elle ajoute :
+- les véhicules sur la carte, à leur dernière position connue ;
+- les épisodes de pollution des 7 derniers jours (heures consécutives au-dessus de 25 µg/m³) ;
+- l'ordre de visite des capteurs, avec les quatre parts du score et ses motifs ;
+- pour une zone sans mesure, une estimation annoncée comme telle, avec l'erreur de la méthode. Elle n'entre ni dans le classement ni dans les indicateurs.
+
 Le filtre par arrondissement s'applique à la carte, à la disponibilité et aux capteurs muets. Il est gardé dans l'adresse (`?zone=Sousse+Nord`). Les indicateurs du bandeau restent calculés sur toute la ville.
 
 Sous chaque bloc, **Données et SQL** ouvre la preuve du chiffre : la vue lue, sa règle de calcul, la requête réellement exécutée par `db.py`, sa durée et toutes les lignes.
 
 Les valeurs ne sont arrondies qu'à l'affichage (`web/src/format.ts`). Seule exception : les arrondis déjà écrits dans `07_analyses.sql`, que l'application exécute tels quels.
+
+## Page « Base de données »
+
+Elle explique la base à partir des fichiers de `sql/`, lus à chaque ouverture : la page suit le dépôt, elle n'en garde pas de copie.
+
+- **Schéma** : le diagramme entité-association se transforme en schéma relationnel. Une table montre ses colonnes, dépendances et contraintes ; une association, ses cardinalités et ce qu'elle devient.
+- **Requêtes** : chacune des neuf se suit clause par clause, et les tables lues s'allument au fur et à mesure.
+- **Règles** : les écritures que `sql/tests.sql` fait refuser, avec le code d'erreur et la contrainte en cause. Rien n'est exécuté depuis la page.
+- **Équipes** : une simulation de `verifier_equipe()`, étape par étape jusqu'au `COMMIT`.
+- **Normalisation** et **index** : anomalies évitées, formes normales, blocs lus avant et après.
+- **Extension** : les règles de `sql/09` et les analyses de `sql/10`, si ces fichiers sont présents.
+
+Les explications sont dans `web/src/base/textes.ts` et `extension.ts`. Les tests échouent si une table, une contrainte, un déclencheur, un index ou un extrait de requête de `sql/` n'y correspond plus : après une modification de `sql/`, lancez `npm test`.
 
 ## Fond de carte
 
@@ -123,8 +143,8 @@ python -m pytest
 
 - `tests/test_contrat.py` vérifie, via `information_schema.columns`, que chaque vue expose exactement les colonnes du contrat, dans l'ordre.
 - `tests/test_db.py` vérifie, **sans base**, les fonctions de `db.py` et le découpage de `07_analyses.sql` en exactement 3 requêtes. **Avec la base**, il vérifie la lecture des neuf sources et qu'une écriture est refusée, sans modification de la base.
-- `tests/test_app.py` vérifie le serveur. **Sans base** : états vides, base injoignable, conversion en JSON, interface servie. **Avec la base** : les neuf sources et leur SQL, Sousse Nord absent tant qu'il n'a pas de relevé, le cache et « Actualiser », l'heure de Tunis.
-- `web/src/tests/` (`npm test`) vérifie l'affichage, **sans base** : indicateurs, titres, filtre, états vides, « — » pour un taux `NULL`, message d'erreur, volet « Données et SQL ».
+- `tests/test_app.py` vérifie le serveur. **Sans base** : états vides, base injoignable, conversion en JSON, interface servie. **Avec la base** : les neuf sources et leur SQL, Sousse Nord absent tant qu'il n'a pas de relevé, le cache et « Actualiser », l'heure de Tunis, et les sources de l'extension si elle est chargée.
+- `web/src/tests/` (`npm test`) vérifie, **sans base**, que chaque objet de `sql/` est expliqué et que chaque extrait cité est exact, puis l'affichage : indicateurs, titres, filtre, états vides, « — » pour un taux `NULL`, message d'erreur, volet « Données et SQL ».
 
 Les tests qui ont besoin de la base sont ignorés, avec le motif, si elle est injoignable. Ils supposent une base neuve, avant l'ETL. Pour viser un autre serveur : `$env:PGPORT = '5440'` avant `python -m pytest`.
 
@@ -132,6 +152,6 @@ Les tests qui ont besoin de la base sont ignorés, avec le motif, si elle est in
 
 - `db.py` : la connexion, une fonction par source et les messages d'état vide.
 - `app.py` : le serveur (API en lecture seule et fichiers de l'interface).
-- `web/src/` : l'interface. `App.tsx` assemble la page, `blocs/` contient un fichier par thème, `carte/` la carte, `sources.ts` les règles et colonnes du volet « Données et SQL », `styles.css` les couleurs et la mise en page.
+- `web/src/` : l'interface. `App.tsx` assemble la page, `blocs/` contient un fichier par thème, `carte/` la carte, `base/` la page « Base de données », `sources.ts` les règles et colonnes du volet « Données et SQL », `styles.css` les couleurs et la mise en page.
 - `web/dist/` : l'interface compilée. Ne pas la modifier à la main.
 - `requirements.txt` : les versions épinglées. `.env.example` : le modèle de configuration, sans mot de passe.

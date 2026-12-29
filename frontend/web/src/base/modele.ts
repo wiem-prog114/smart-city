@@ -6,7 +6,8 @@
 export type FichiersSql = Record<
   "01_schema" | "02_constraints" | "04_views" | "06_indexes" | "07_analyses" | "tests",
   string
->;
+> &
+  Partial<Record<"09_regles_avancees" | "10_analyses_avancees", string>>;
 
 export interface Colonne {
   nom: string;
@@ -44,6 +45,8 @@ export interface Modele {
   index: Objet[];
   analyses: string[];
   refus: EcritureRefusee[];
+  /** sql/09 et 10, sans commentaires ; null si le dépôt ne les contient pas. */
+  extension: string | null;
 }
 
 const sansCommentaires = (sql: string) => sql.replace(/--.*$/gm, "").replace(/\n\s*\n/g, "\n");
@@ -113,7 +116,9 @@ export function lireModele(f: FichiersSql): Modele {
   const objets = (texte: string, motif: RegExp): Objet[] =>
     [...texte.matchAll(motif)].map((m) => ({ nom: m[1]!, sql: m[0].trim() }));
 
+  const extension = f["09_regles_avancees"] && f["10_analyses_avancees"];
   return {
+    extension: extension ? sansCommentaires(`${f["09_regles_avancees"]}\n${extension}`) : null,
     tables,
     contraintes,
     fonctions: objets(regles, /CREATE FUNCTION (\w+)[\s\S]*?\n\$\$;/g),
@@ -127,6 +132,16 @@ export function lireModele(f: FichiersSql): Modele {
       ),
     ].map((m) => ({ cas: m[1]!, commande: compacter(m[2] ?? m[3]!), etat: m[4]!, contrainte: m[5]! })),
   };
+}
+
+/** Définition d'un objet de l'extension : table, vue, déclencheur, fonction, index ou contrainte. */
+export function definition(sql: string, nom: string): string | null {
+  const debut = (motif: string) => sql.search(new RegExp(motif));
+  const fonction = debut(`CREATE FUNCTION (?:pilotage\\.)?${nom}\\(`);
+  if (fonction >= 0) return /^[\s\S]*?\$\$[\s\S]*?\$\$[^;]*;/.exec(sql.slice(fonction))![0];
+  const objet = debut(`CREATE (?:TABLE|VIEW|INDEX|(?:CONSTRAINT )?TRIGGER) (?:pilotage\\.)?${nom}\\b`);
+  const i = objet >= 0 ? objet : debut(`ALTER TABLE \\w+ ADD CONSTRAINT ${nom}\\b`);
+  return i < 0 ? null : sql.slice(i, sql.indexOf(";", i) + 1);
 }
 
 /** Tables du modèle lues par une requête, dans l'ordre où elle les nomme. */

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import type { CleSource } from "../types";
+import type { Cle } from "../types";
 
-export type Prouver = (cles: CleSource[]) => void;
+export type Prouver = (cles: Cle[]) => void;
 
 interface Props {
   id?: string;
@@ -9,7 +9,7 @@ interface Props {
   /** Ce que la figure montre, en une phrase tirée des données. */
   constat?: ReactNode;
   note?: ReactNode;
-  sources: CleSource[];
+  sources: Cle[];
   prouver: Prouver;
   className?: string;
   children: ReactNode;

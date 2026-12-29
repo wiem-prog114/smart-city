@@ -70,6 +70,57 @@ export interface Lignes {
 }
 export type CleSource = keyof Lignes;
 
+/** Extension facultative : schéma pilotage de sql/10_analyses_avancees.sql. */
+export interface Vehicule {
+  plaque: string;
+  type: string;
+  energie: string;
+  instant: string;
+  latitude: number;
+  longitude: number;
+}
+export interface Episode {
+  arrondissement: string;
+  debut: string;
+  fin: string;
+  duree_h: number;
+  pm25_moyen: number;
+  pm25_pic: number;
+}
+export interface Priorite {
+  uuid_capteur: string;
+  arrondissement: string;
+  type: string;
+  statut: string;
+  score: number;
+  motifs: string;
+  points_etat: number;
+  points_visite: number;
+  points_pannes: number;
+  points_ecarts: number;
+}
+export interface Estimation {
+  arrondissement: string;
+  latitude: number;
+  longitude: number;
+  pm25_estime: number | null;
+}
+export interface Validation {
+  arrondissement: string;
+  pm25_mesure: number;
+  pm25_estime: number | null;
+  erreur: number | null;
+}
+export interface LignesPilotage {
+  vehicules: Vehicule;
+  episodes: Episode;
+  priorite: Priorite;
+  estimation: Estimation;
+  validation: Validation;
+}
+export type ClePilotage = keyof LignesPilotage;
+export type Cle = CleSource | ClePilotage;
+
 export interface Source<L> {
   lignes: L[];
   sql: string;
@@ -83,4 +134,6 @@ export interface Tableau {
   taux_global: number | null;
   messages: { sans_pm25: string; sans_pm25_7j: string };
   sources: { [C in CleSource]: Source<Lignes[C]> };
+  /** null si l'extension n'est pas chargée dans la base. */
+  pilotage?: { [C in ClePilotage]: Source<LignesPilotage[C]> } | null;
 }

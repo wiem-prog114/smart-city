@@ -207,6 +207,22 @@ button.lien:hover { text-decoration-thickness: 3px; }
 .bascule { display: flex; padding: 3px; gap: 2px; background: var(--page); border: 1px solid var(--trait); border-radius: 8px; width: max-content; }
 .bascule button, .outils-carte .bascule button { min-height: 32px; padding: 0 13px; border: 0; border-radius: 5px; font-size: 0.92rem; background: transparent; }
 .bascule button[aria-pressed="true"], .outils-carte .bascule button[aria-pressed="true"] { background: var(--bouton); color: var(--sur-bouton); }
+.outils-carte .flotte { display: flex; align-items: center; gap: 8px; font-size: 0.92rem; }
+.outils-carte .flotte i, .vehicule i { width: 16px; height: 16px; border-radius: 4px; background: var(--serie-1); border: 2.5px solid var(--page); box-shadow: 0 0 0 1.5px var(--serie-1); flex: none; }
+.outils-carte .flotte[aria-pressed="false"] { color: var(--encre-2); }
+.outils-carte .flotte[aria-pressed="false"] i { background: transparent; box-shadow: 0 0 0 1.5px var(--encre-2); }
+.repere-zone, .repere-estime { z-index: 2; }
+.vehicule { position: absolute; z-index: 1; width: 32px; height: 32px; min-height: 0; margin: -16px; padding: 0; display: grid; place-items: center; border: 0; background: none; }
+.vehicule i { transform: rotate(45deg); transition: transform 0.2s; }
+.vehicule:hover i, .vehicule[aria-expanded="true"] i { transform: rotate(45deg) scale(1.25); }
+.vehicule span { position: absolute; left: 30px; top: 50%; translate: 0 -50%; display: none; padding: 7px 12px; text-align: left; white-space: nowrap; line-height: 1.35; font-size: 0.85rem; color: var(--encre); background: var(--page); border: 1px solid var(--serie-1); border-radius: 6px; }
+.vehicule b, .vehicule small { display: block; }
+.vehicule small { color: var(--encre-2); }
+.vehicule:hover, .vehicule:focus-visible, .vehicule[aria-expanded="true"] { z-index: 3; }
+.vehicule:hover span, .vehicule:focus-visible span, .vehicule[aria-expanded="true"] span { display: block; }
+.repere-estime { position: absolute; width: 0; height: 0; pointer-events: none; }
+.repere-estime span { position: absolute; transform: translate(-50%, -50%); padding: 4px 11px; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.25; background: color-mix(in srgb, var(--page) 92%, transparent); border: 1.5px dashed var(--encre-2); border-radius: 6px; }
+.repere-estime small { display: block; font-size: 0.72rem; color: var(--encre-2); }
 .outils-carte .ville { background: var(--choix); border-color: var(--choix); color: #0b2a35; font-size: 0.92rem; }
 .legende-carte {
   position: absolute;
@@ -352,7 +368,7 @@ button.lien:hover { text-decoration-thickness: 3px; }
 .classement .rang { color: var(--encre-2); font-variant-numeric: tabular-nums; }
 .classement .piste { grid-column: 2 / -1; }
 .classement .nom .note { margin-left: 8px; white-space: nowrap; }
-.citoyens .piste, .trajets .piste { display: flex; align-items: center; height: 12px; }
+.citoyens .piste, .visites .piste, .trajets .piste { display: flex; align-items: center; height: 12px; }
 .citoyens .piste i { height: 6px; background: var(--serie-1); border-radius: 0 3px 3px 0; }
 .trajets .piste i { position: relative; height: 2px; background: var(--serie-1); }
 .trajets .piste i::before, .trajets .piste i::after {
@@ -419,6 +435,45 @@ th { vertical-align: bottom; font-weight: 600; }
 th code { display: block; font-weight: 400; font-size: 0.72rem; color: var(--encre-2); }
 .nombre { text-align: right; }
 
+/* --- Extension « pilotage » --- */
+.episodes li { display: grid; grid-template-columns: 150px 1fr 90px; gap: 0 20px; align-items: center; padding: 14px 0; border-top: 1px solid var(--trait); }
+.episodes .valeur { text-align: right; }
+.frise { position: relative; height: 34px; background: var(--creux); }
+.jours [hidden] { display: none; }
+.frise .minuit { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--encre) 16%, transparent); }
+.frise button { position: absolute; top: 5px; bottom: 5px; min-width: 3px; min-height: 0; padding: 0; border: 0; border-radius: 2px; }
+.frise button::after { content: ""; position: absolute; inset: -5px -2px; }
+.frise button:hover, .frise button:focus-visible { outline: 3px solid var(--choix); outline-offset: 0; z-index: 1; }
+.episodes .jours { padding: 8px 0 0; }
+.jours .frise { grid-column: 2; height: 20px; background: none; }
+.jours .frise span { position: absolute; font-size: 0.8rem; color: var(--encre-2); white-space: nowrap; }
+.lecture { min-height: 1.6em; margin-top: 14px; }
+.visites .note { display: inline; }
+.visites .piste i { height: 10px; margin-right: 2px; }
+.visites .piste i:last-child { border-radius: 0 3px 3px 0; }
+.points_etat { background: var(--serie-1); }
+.points_visite { background: color-mix(in srgb, var(--serie-1) 66%, var(--page)); }
+.points_pannes { background: color-mix(in srgb, var(--serie-1) 42%, var(--page)); }
+.points_ecarts { background: color-mix(in srgb, var(--serie-1) 22%, var(--page)); }
+.legende.parts { margin: 0 0 14px; }
+.parts i { width: 14px; height: 12px; border-radius: 2px; }
+.visites .motifs { grid-column: 2 / -1; margin: 2px 0 4px; }
+.visites + .lien { margin-top: 14px; }
+.extension .listes { display: grid; gap: 28px; }
+.extension h3 { margin-bottom: 8px; }
+.extension li button:hover { background: var(--page); }
+.technique { font-size: 1.15rem; font-weight: 620; line-height: 1.3; }
+.extension .sql { margin-top: 14px; }
+.extension .sql pre { max-height: 440px; background: var(--page); }
+.volume { margin-top: 52px; }
+.volume h3 { margin-bottom: 8px; }
+.volume li { display: grid; grid-template-columns: 190px 1fr 90px; gap: 20px; align-items: center; padding: 12px 0; border-top: 1px solid var(--trait); }
+.volume ul { margin: 18px 0 12px; }
+.volume .nom .note { display: block; }
+.volume .piste { height: 14px; }
+.volume .barre { display: block; height: 100%; min-width: 2px; background: var(--serie-1); border-radius: 0 4px 4px 0; }
+.volume .valeur { text-align: right; }
+
 /* --- Base de données --- */
 .base-scene { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) clamp(380px, 33vw, 500px); height: clamp(640px, calc(100svh - 64px), 940px); }
 .cadre-schema { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--terre); }
@@ -481,11 +536,11 @@ th code { display: block; font-weight: 400; font-size: 0.72rem; color: var(--enc
 
 .fond { background: var(--creux); }
 .bloc.fond, .fond + .bloc { padding-top: 76px !important; }
-.refus { display: grid; grid-template-columns: minmax(230px, 5fr) 7fr; gap: 32px; align-items: start; }
+.refus { display: grid; grid-template-columns: minmax(230px, 5fr) minmax(0, 7fr); gap: 32px; align-items: start; }
 .refus li button { width: 100%; min-height: 36px; padding: 6px 12px; text-align: left; line-height: 1.3; border: 0; border-radius: 4px; }
 .refus li button:hover { background: var(--creux); }
 .refus li button[aria-pressed="true"] { background: var(--choix); color: #0b2a35; }
-.console { position: sticky; top: 92px; display: grid; gap: 8px; }
+.console { position: sticky; top: 92px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .console .note:not(:first-child) { margin-top: 14px; }
 .rejet { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 14px 18px; color: #fff; background: #8c1645; }
 .rejet strong { flex-basis: 100%; font-size: 1.2rem; font-stretch: 112%; animation: refuser 0.32s ease-out; }
@@ -585,6 +640,11 @@ th code { display: block; font-weight: 400; font-size: 0.72rem; color: var(--enc
   .pages a { flex: 1; text-align: center; padding: 8px 4px; }
   .marque { margin-right: auto; }
   .muets li { grid-template-columns: 1fr auto; }
+  .episodes li { grid-template-columns: 1fr auto; row-gap: 6px; }
+  .episodes .frise { grid-column: 1 / -1; grid-row: 2; }
+  .jours .frise span:nth-child(even) { display: none; }
+  .volume li { grid-template-columns: 1fr auto; gap: 8px 16px; }
+  .volume .piste { grid-column: 1 / -1; grid-row: 2; }
   .muets .valeur { grid-column: 2; grid-row: 1 / span 3; }
   .tete-couts { margin-bottom: 8px; }
   .classement .nom .note { display: block; margin: 0; }
@@ -593,6 +653,7 @@ th code { display: block; font-weight: 400; font-size: 0.72rem; color: var(--enc
   .performance .blocs { grid-column: 1 / -1; grid-row: 2; }
   .performance .nom { grid-row: 1; }
   .performance .note { grid-column: 1 / -1; text-align: left; }
+  .outils-carte .flotte span { display: none; }
   .outils-carte { top: 12px; right: 12px; left: 12px; flex-wrap: wrap; }
   .parc li { grid-template-columns: 1fr auto; row-gap: 8px; }
   .parc .points { grid-column: 1 / -1; grid-row: 3; gap: 6px; }

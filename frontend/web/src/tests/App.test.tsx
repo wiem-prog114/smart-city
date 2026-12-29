@@ -142,3 +142,46 @@ test("chaque table du volet affiche toutes les colonnes de sa source", () => {
   for (const [cle, s] of Object.entries(DEMO.sources))
     expect(DESCRIPTIONS[cle as CleSource].colonnes.map((c) => c.cle).sort()).toEqual(Object.keys(s.lignes[0]!).sort());
 });
+
+/** L'extension « pilotage », telle que l'envoie /api/tableau quand sql/10 est chargé. */
+const source = <L,>(...lignes: L[]) => ({ lignes, sql: "SELECT 1", duree_ms: 1 });
+const PILOTAGE: NonNullable<Tableau["pilotage"]> = {
+  vehicules: source({ plaque: "242 TU 1520", type: "Bus municipal", energie: "hybride", latitude: 35.81, longitude: 10.61,
+    instant: new Date(Date.parse(DEMO.charge_le) - 180_000).toISOString() }),
+  episodes: source({ arrondissement: "Sousse Médina", debut: "2026-12-25T05:00:00+00:00", fin: "2026-12-25T11:00:00+00:00",
+    duree_h: 6, pm25_moyen: 28.4, pm25_pic: 31.8 }),
+  priorite: source(
+    { uuid_capteur: "0039", arrondissement: "Sousse Nord", type: "trafic", statut: "hors service", score: 62, points_etat: 40, points_visite: 12, points_pannes: 10, points_ecarts: 0,
+      motifs: "hors service ; 171 j sans visite ; 1 panne(s) en 180 j" },
+    { uuid_capteur: "0025", arrondissement: "Sousse Jawhara", type: "trafic", statut: "actif", score: 58, points_etat: 40, points_visite: 8, points_pannes: 10, points_ecarts: 0,
+      motifs: "déclaré actif, n'a jamais émis ; 2 panne(s) en 180 j" }),
+  estimation: source({ arrondissement: "Sousse Nord", latitude: 35.86, longitude: 10.6, pm25_estime: 27.4 }),
+  validation: source({ arrondissement: "Sousse Médina", pm25_mesure: 33.4, pm25_estime: 24.6, erreur: 8.8 },
+    { arrondissement: "Sousse Jawhara", pm25_mesure: 26.1, pm25_estime: 28.5, erreur: 2.4 }),
+};
+
+test("extension absente : aucun de ses blocs, aucune estimation", async () => {
+  servir({ ...DEMO, pilotage: null });
+  render(<App />);
+  await screen.findByText("Interventions prédictives du mois");
+  expect(screen.queryByRole("heading", { name: /^Épisodes|^Quel capteur/ })).toBeNull();
+  expect(document.querySelector(".estimation")).toBeNull();
+});
+
+test("extension présente : épisodes, ordre de visite, et estimation annoncée comme telle", async () => {
+  servir({ ...DEMO, pilotage: PILOTAGE });
+  render(<App />);
+  await screen.findByText("Interventions prédictives du mois");
+  expect(net(bloc(/^Épisodes/))).toContain("Sousse Médina a dépassé 25 µg/m³ pendant 6 h d’affilée.");
+  const visites = [...document.querySelectorAll(".visites .motifs")].map(net);
+  expect(visites[0]).toBe("hors service ; 171 j sans visite ; 1 panne en 180 j");
+  expect(visites[1]).toBe("déclaré actif, n’a jamais émis ; 2 pannes en 180 j");
+  expect([...document.querySelector(".visites .piste")!.children].map((e) => e.className)).toEqual(["points_etat", "points_visite", "points_pannes"]);
+  const estimation = net(document.querySelector(".estimation"));
+  expect(estimation).toContain("Rien n’est mesuré à Sousse Nord. Estimation d’après les zones voisines : 27,4 µg/m³");
+  expect(estimation).toContain("une erreur de 2,4 à 8,8");
+  // L'estimation n'entre jamais dans le classement des mesures.
+  expect(within(document.querySelector(".zones")!).queryByText("Sousse Nord")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Données et SQL : Quel capteur/ }));
+  expect(net(screen.getByRole("dialog"))).toContain("pilotage.v_priorite_maintenance");
+});

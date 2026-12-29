@@ -56,12 +56,14 @@ def test_etats_vides(client, monkeypatch):
     colonnes = {cle: db.CONTRAT[vue] for cle, vue in VUES.items()} | ANALYSES
     for cle, fonction in serveur.SOURCES.items():
         monkeypatch.setattr(db, fonction, lambda conn, c=colonnes[cle]: pd.DataFrame(columns=c))
+    monkeypatch.setattr(db, "pilotage_present", lambda conn: False)
     monkeypatch.setattr(db, "predictif_mois", lambda conn: pd.DataFrame(
         {"nb_interventions": [0], "economie_tnd": [0.0]}))
     d = lire(client)
     # (0, 0) est un vrai résultat ; un taux sans capteur est null, jamais 0.
     assert d["sources"]["predictif"]["lignes"] == [{"nb_interventions": 0, "economie_tnd": 0.0}]
     assert d["taux_global"] is None
+    assert d["pilotage"] is None  # extension absente : ni erreur, ni bloc vide
     assert all(s["lignes"] == [] for cle, s in d["sources"].items() if cle != "predictif")
     assert d["messages"] == {"sans_pm25": db.MESSAGE_SANS_PM25,
                              "sans_pm25_7j": db.MESSAGE_SANS_PM25_7J}
@@ -96,7 +98,9 @@ def test_interface_compilee_servie(client):
 
 def test_fichiers_sql_du_depot(client):
     textes = lire(client, "/api/sql")
-    assert list(textes) == list(serveur.FICHIERS_SQL)
+    attendus = [n for n in (*serveur.FICHIERS_SQL, *serveur.FICHIERS_EXTENSION)
+                if (serveur.DOSSIER_SQL / f"{n}.sql").exists()]
+    assert list(textes) == attendus and set(serveur.FICHIERS_SQL) <= set(attendus)
     assert "CREATE TABLE capteur" in textes["01_schema"]
     assert "attendre_rejet" in textes["tests"]
 
@@ -150,3 +154,24 @@ def test_heure_africa_tunis(base, client):
     charge_le = datetime.fromisoformat(d["charge_le"])
     assert charge_le.utcoffset() == timedelta(hours=1)  # Tunis est à UTC+1 toute l'année
     assert abs(datetime.now(TUNIS) - charge_le) < timedelta(minutes=2)
+
+
+def test_extension_pilotage(base, client):
+    """Présente, ses cinq sources sont lues ; absente, le reste du tableau ne change pas."""
+    d = lire(client)
+    if d["pilotage"] is None:
+        pytest.skip("extension sql/09 et 10 non chargée dans cette base")
+    p = {cle: s["lignes"] for cle, s in d["pilotage"].items()}
+    assert list(p) == list(serveur.PILOTAGE)
+    plaques = [v["plaque"] for v in p["vehicules"]]
+    assert plaques and len(plaques) == len(set(plaques))  # une position par véhicule
+    assert len(p["priorite"]) == sum(a["total"] for a in d["sources"]["dispo"]["lignes"])
+    scores = [c["score"] for c in p["priorite"]]
+    assert scores == sorted(scores, reverse=True) and all(0 <= s <= 100 for s in scores)
+    # Le score affiché est exactement la somme des quatre segments de sa barre.
+    assert all(c["score"] == sum(c[f"points_{n}"] for n in ("etat", "visite", "pannes", "ecarts")) for c in p["priorite"])
+    # Une zone est mesurée ou estimée, jamais les deux.
+    mesurees = {z["arrondissement"] for z in d["sources"]["zones"]["lignes"]}
+    assert not mesurees & {z["arrondissement"] for z in p["estimation"]}
+    assert {v["arrondissement"] for v in p["validation"]} == mesurees
+    assert all(e["pm25_moyen"] > db.SEUIL_EPISODE for e in p["episodes"])

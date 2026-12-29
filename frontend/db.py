@@ -1,8 +1,8 @@
 """Accès en lecture seule à la base Smart City pour le tableau de bord.
 
-Seules sources lues : les six vues du contrat (docs/contrat_vues.md) et les
-trois requêtes de sql/07_analyses.sql, lues dans le fichier pour ne pas en
-diverger. La session est ouverte en lecture seule côté serveur.
+Sources lues : les six vues du contrat (docs/contrat_vues.md), les trois
+requêtes de sql/07_analyses.sql, lues dans le fichier pour ne pas en diverger,
+et, si l'extension est chargée, le schéma pilotage de sql/10. La session est ouverte en lecture seule côté serveur.
 
 Connexion : variables libpq (PGHOST, PGPORT, PGUSER, PGDATABASE), complétées
 par frontend/.env si présent. Le mot de passe n'est jamais dans le dépôt :
@@ -143,6 +143,48 @@ def capteurs_muets(conn) -> pd.DataFrame:
 
 def cout_economie_mois(conn) -> pd.DataFrame:
     return _lire(conn, requetes_analyses()[2])
+
+
+# --- Extension facultative : schéma pilotage de sql/10_analyses_avancees.sql
+
+SEUIL_EPISODE = 25  # µg/m³, valeur par défaut de pilotage.episodes_pollution
+
+
+def pilotage_present(conn) -> bool:
+    """L'extension est-elle chargée, et lisible par le rôle connecté ?"""
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) = 4 AND bool_and(has_table_privilege(c.oid, 'SELECT')) "
+                    "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE n.nspname = 'pilotage' AND has_schema_privilege(n.oid, 'USAGE') "
+                    "AND c.relname IN ('v_positions_actuelles', 'v_priorite_maintenance', "
+                    "'v_zones_sans_sonde', 'v_validation_estimation')")
+        return bool(cur.fetchone()[0])
+
+
+def positions_actuelles(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT plaque, type, energie, instant, latitude, longitude "
+                       "FROM pilotage.v_positions_actuelles ORDER BY plaque")
+
+
+def episodes_pollution(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT arrondissement, debut, fin, duree_h, pm25_moyen, pm25_pic "
+                       f"FROM pilotage.episodes_pollution({SEUIL_EPISODE}, 7)")
+
+
+def priorite_maintenance(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT uuid_capteur, arrondissement, type, statut, score, motifs, "
+                       "points_etat, points_visite, points_pannes, points_ecarts "
+                       "FROM pilotage.v_priorite_maintenance ORDER BY score DESC, uuid_capteur")
+
+
+def zones_sans_sonde(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT arrondissement, latitude, longitude, pm25_estime "
+                       "FROM pilotage.v_zones_sans_sonde ORDER BY arrondissement")
+
+
+def validation_estimation(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT arrondissement, pm25_mesure, pm25_estime, erreur "
+                       "FROM pilotage.v_validation_estimation ORDER BY erreur, arrondissement")
 
 
 # --- Présentation ----------------------------------------------------------

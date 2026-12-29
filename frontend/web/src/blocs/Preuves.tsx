@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { entier, pluriel, VIDE } from "../format";
 import { type Colonne, DESCRIPTIONS } from "../sources";
-import type { CleSource, Tableau } from "../types";
+import type { Cle, CleSource, Source, Tableau } from "../types";
+
+const source = (d: Tableau, cle: Cle) =>
+  (cle in d.sources ? d.sources[cle as CleSource] : d.pilotage![cle as keyof NonNullable<Tableau["pilotage"]>]) as Source<unknown>;
 
 const MOTS =
   /\b(SELECT|FROM|WHERE|WITH|AS|AND|OR|JOIN|LEFT|CROSS|LATERAL|ON|USING|GROUP BY|ORDER BY|WITHIN GROUP|FILTER|INTERVAL|AT TIME ZONE|IS NULL|NULLS FIRST|DESC|CASE|WHEN|THEN|ELSE|END)\b/gi;
@@ -24,9 +27,9 @@ export function Sql({ texte }: { texte: string }) {
   );
 }
 
-function Table({ cle, d }: { cle: CleSource; d: Tableau }) {
+function Table({ cle, d }: { cle: Cle; d: Tableau }) {
   const { colonnes, titre } = DESCRIPTIONS[cle];
-  const lignes = d.sources[cle].lignes as unknown as Record<string, unknown>[];
+  const lignes = source(d, cle).lignes as Record<string, unknown>[];
   if (!lignes.length) return <p className="vide">Aucune ligne.</p>;
   const cellule = (c: Colonne<never>, v: unknown) =>
     c.texte ? c.texte(v as never, d.fuseau) : typeof v === "number" ? v.toLocaleString("fr-FR", { maximumFractionDigits: 6 }) : String(v ?? VIDE);
@@ -61,11 +64,11 @@ function Table({ cle, d }: { cle: CleSource; d: Tableau }) {
 
 /** Volet « Données et SQL » : d'où vient chaque chiffre, requête et lignes à l'appui. */
 interface Props {
-  cles: CleSource[];
+  cles: Cle[];
   d: Tableau;
   fermer: () => void;
   /** Ouvre l'explication pas à pas dans la page « Base de données ». */
-  expliquer: (cle: CleSource) => void;
+  expliquer: (cle: Cle) => void;
 }
 
 export function Preuves({ cles, d, fermer, expliquer }: Props) {
@@ -92,7 +95,7 @@ export function Preuves({ cles, d, fermer, expliquer }: Props) {
           <button onClick={fermer}>Fermer</button>
         </div>
         {cles.map((cle) => {
-          const s = d.sources[cle];
+          const s = source(d, cle);
           const { titre, origine, regle } = DESCRIPTIONS[cle];
           return (
             <section key={cle}>
@@ -104,7 +107,7 @@ export function Preuves({ cles, d, fermer, expliquer }: Props) {
                 </span>
               </p>
               <p>{regle}</p>
-              <button className="principal" onClick={() => expliquer(cle)}>Suivre cette requête pas à pas</button>
+              <button className="principal" onClick={() => expliquer(cle)}>{cle in d.sources ? "Suivre cette requête pas à pas" : "Voir comment elle est écrite"}</button>
               <Table cle={cle} d={d} />
               <Sql texte={s.sql} />
             </section>

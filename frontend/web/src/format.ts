@@ -33,6 +33,19 @@ export function silence(minutes: number | null): string {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
 }
 
+/** « il y a 3 min », à partir de deux instants. */
+export function ilYA(iso: string, maintenant: string): string {
+  const min = Math.max(0, Math.floor((Date.parse(maintenant) - Date.parse(iso)) / 60000));
+  if (min < 1) return "à l’instant";
+  return min < 60 ? `il y a ${min}\u00a0min` : `il y a ${Math.floor(min / 60)}\u00a0h`;
+}
+
+/** Motifs écrits par v_priorite_maintenance : « 1 panne(s) » devient « 1 panne ». */
+export const motifs = (texte: string) =>
+  typographier(texte)
+    .replace(/(\d+) (\p{L}+)\(s\)/gu, (_, n: string, mot: string) => pluriel(Number(n), mot))
+    .replace(/ (?=[%;:])/g, "\u00a0");
+
 export function dateHeure(iso: string | null, fuseau: string, secondes = false): string {
   if (!iso) return VIDE;
   return new Date(iso).toLocaleString("fr-FR", {

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Tableau } from "./types";
 
+/** Juste au-delà des 60 s de cache du serveur : chaque relecture atteint la base. */
+const PERIODE_MS = 61_000;
+
 type Etat = { donnees: Tableau | null; erreur: string | null; enCours: boolean };
 
 async function lire(actualiser: boolean): Promise<Tableau> {
@@ -22,8 +25,8 @@ async function lire(actualiser: boolean): Promise<Tableau> {
 export function useTableau() {
   const [etat, setEtat] = useState<Etat>({ donnees: null, erreur: null, enCours: true });
 
-  const charger = useCallback(async (actualiser: boolean) => {
-    setEtat((e) => ({ ...e, enCours: true }));
+  const charger = useCallback(async (actualiser: boolean, discret = false) => {
+    if (!discret) setEtat((e) => ({ ...e, enCours: true }));
     try {
       setEtat({ donnees: await lire(actualiser), erreur: null, enCours: false });
     } catch (e) {
@@ -33,5 +36,10 @@ export function useTableau() {
   }, []);
 
   useEffect(() => void charger(false), [charger]);
+  // Suivi en continu : une relecture par minute, tant que l'onglet est visible.
+  useEffect(() => {
+    const minuterie = setInterval(() => !document.hidden && charger(false, true), PERIODE_MS);
+    return () => clearInterval(minuterie);
+  }, [charger]);
   return { ...etat, actualiser: () => charger(true) };
 }
