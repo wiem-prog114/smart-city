@@ -4,7 +4,7 @@ import { App } from "../App";
 import { sqlDe } from "../base/PanneauSchema";
 import { verdict } from "../base/Regles";
 import { segmenter } from "../base/Requete";
-import { ANALYSES, REGLES } from "../base/extension";
+import { ANALYSES, REGLES, VIE } from "../base/extension";
 import { definition, type FichiersSql, lireModele, tablesLues } from "../base/modele";
 import * as T from "../base/textes";
 import type { CleSource } from "../types";
@@ -68,11 +68,11 @@ test("le simulateur d'équipe rend le verdict de verifier_equipe()", () => {
   for (const c of ["intervention_equipe_non_vide", "intervention_roles_distincts"]) expect(verifier).toContain(c);
 });
 
-// sql/09 et 10 sont facultatifs : sans eux, la page n'en parle pas.
+// sql/09, 10 et 11 sont facultatifs : sans eux, la page n'en parle pas.
 test.skipIf(!M.extension)("extension : tous ses objets sont expliqués, avec leur définition", () => {
-  const cites = [...REGLES, ...ANALYSES].flatMap((a) => a.objets);
+  const cites = [...REGLES, ...ANALYSES, ...VIE].flatMap((a) => a.objets);
   for (const o of cites) expect(definition(M.extension!, o), o).toMatch(/^(CREATE|ALTER)[\s\S]+;$/);
-  const crees = [...M.extension!.matchAll(/CREATE (?:TABLE|VIEW|FUNCTION|(?:CONSTRAINT )?TRIGGER|INDEX) (?:pilotage\.)?(\w+)|ALTER TABLE \w+ ADD CONSTRAINT (\w+)/g)];
+  const crees = [...M.extension!.matchAll(/CREATE (?:TABLE|VIEW|FUNCTION|(?:CONSTRAINT )?TRIGGER|INDEX) (?:(?:pilotage|vie|demo)\.)?(\w+)|ALTER TABLE \w+ ADD CONSTRAINT (\w+)/g)];
   expect([...new Set(cites)].sort()).toEqual(crees.map((m) => m[1] ?? m[2]).sort());
 });
 

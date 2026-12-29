@@ -120,6 +120,8 @@ class Simulation:
         with conn, conn.cursor() as cur:
             cur.execute("SELECT plaque, type FROM vehicule WHERE plaque = ANY(%s) ORDER BY plaque", (list(lignes),))
             self.vehicules = [Vehicule(p, t, lignes[p], self.hasard) for p, t in cur.fetchall()]
+            cur.execute("SELECT count(*) > 0 FROM grandeur WHERE code_grandeur = 'TEMP'")  # sql/11
+            self.vie = cur.fetchone()[0]
             cur.execute("SELECT matricule FROM technicien ORDER BY matricule")
             self.occupes = {m: 0.0 for m, in cur.fetchall()}
         self.niveaux: dict[str, float] = {}
@@ -157,9 +159,10 @@ class Simulation:
                         (c["code"], int(uuid[-2:])))
             cible, bruit, inertie = float(cur.fetchone()[0]), 1.3, 0.35
         elif c["type"] == "trafic":
-            cible, bruit, inertie = 50 + 10 * h, 14.0, 0.5
+            cur.execute("SELECT demo.debit(%s, %s, now())", (c["code"], int(uuid[-2:])))
+            cible, bruit, inertie = float(cur.fetchone()[0]), 9.0, 0.6
         elif c["type"] == "énergie":
-            cible, bruit, inertie = 13.8, 0.7, 0.3
+            cible, bruit, inertie = 13.8 * {"MED": 1.4, "JWH": 1.2}.get(c["code"], 1), 0.7, 0.3
         elif c["type"] == "déchets":
             ancien = self.niveaux.get(uuid, self.hasard.uniform(25, 70))
             cible, bruit, inertie = min(95.0, ancien + 0.05), 0.0, 1.0
@@ -175,6 +178,12 @@ class Simulation:
             return
         with self.conn, self.conn.cursor() as cur:
             lignes = [(u, GRANDEUR[self.capteurs[u]["type"]], self.valeur(cur, u)) for u in dus]
+            for u in dus if self.vie else ():
+                fonction, grandeur = {"qualité de l’air": ("temperature", "TEMP"), "trafic": ("pietons", "PIETONS")}.get(
+                    self.capteurs[u]["type"], (None, None))
+                if fonction:
+                    cur.execute(f"SELECT demo.{fonction}(%s, %s, now())", (self.capteurs[u]["code"], int(u[-2:])))
+                    lignes.append((u, grandeur, float(cur.fetchone()[0])))
         for u in dus:
             self.prochains[u] = t + PERIODE_CAPTEUR + self.hasard.uniform(-3, 3)
         self.charger(lignes)

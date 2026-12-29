@@ -11,7 +11,7 @@
    4. sauf -SansTests : sql/tests.sql, sql/tests_role.sql, puis pytest de etl/
       et de frontend/. Ces tests passent AVANT l'ETL : ils supposent le parc de
       Q9 intact (40 capteurs, Sousse Nord sans relevé) ;
-   4 bis. ajoute l'extension (sql/09, sql/10) et la teste ;
+   4 bis. ajoute l'extension (sql/09, sql/10, sql/11) et la teste ;
    5. installe deux sondes d'air à Sousse Nord (le parc de Q9 n'en a aucune,
       et l'ETL refuse un PM2.5 venant d'un autre type de capteur) ;
    6. génère etl/entree/releves_nord_demo.csv (PM2.5 des dernières 24 h), lance
@@ -139,6 +139,10 @@ try {
     Invoke-Psql $Admin $Base @('-f', 'sql/09_regles_avancees.sql', '-f', 'sql/10_analyses_avancees.sql') "Chargement de l'extension interrompu"
     if (-not $SansTests) {
         Invoke-Psql $Admin $Base @('-f', 'sql/tests_extension.sql') "sql/tests_extension.sql en échec"
+    }
+    Invoke-Psql $Admin $Base @('-f', 'sql/11_vie_quotidienne.sql') "Chargement de sql/11 interrompu"
+    if (-not $SansTests) {
+        Invoke-Psql $Admin $Base @('-f', 'sql/tests_vie_quotidienne.sql') "sql/tests_vie_quotidienne.sql en échec"
     }
 
     Write-Etape "5. Installation de deux sondes d'air à Sousse Nord"

@@ -7,7 +7,7 @@ export type FichiersSql = Record<
   "01_schema" | "02_constraints" | "04_views" | "06_indexes" | "07_analyses" | "tests",
   string
 > &
-  Partial<Record<"09_regles_avancees" | "10_analyses_avancees", string>>;
+  Partial<Record<"09_regles_avancees" | "10_analyses_avancees" | "11_vie_quotidienne", string>>;
 
 export interface Colonne {
   nom: string;
@@ -118,7 +118,7 @@ export function lireModele(f: FichiersSql): Modele {
 
   const extension = f["09_regles_avancees"] && f["10_analyses_avancees"];
   return {
-    extension: extension ? sansCommentaires(`${f["09_regles_avancees"]}\n${extension}`) : null,
+    extension: extension ? sansCommentaires(`${f["09_regles_avancees"]}\n${extension}\n${f["11_vie_quotidienne"] ?? ""}`) : null,
     tables,
     contraintes,
     fonctions: objets(regles, /CREATE FUNCTION (\w+)[\s\S]*?\n\$\$;/g),
@@ -137,9 +137,9 @@ export function lireModele(f: FichiersSql): Modele {
 /** Définition d'un objet de l'extension : table, vue, déclencheur, fonction, index ou contrainte. */
 export function definition(sql: string, nom: string): string | null {
   const debut = (motif: string) => sql.search(new RegExp(motif));
-  const fonction = debut(`CREATE FUNCTION (?:pilotage\\.)?${nom}\\(`);
+  const fonction = debut(`CREATE FUNCTION (?:(?:pilotage|vie|demo)\\.)?${nom}\\(`);
   if (fonction >= 0) return /^[\s\S]*?\$\$[\s\S]*?\$\$[^;]*;/.exec(sql.slice(fonction))![0];
-  const objet = debut(`CREATE (?:TABLE|VIEW|INDEX|(?:CONSTRAINT )?TRIGGER) (?:pilotage\\.)?${nom}\\b`);
+  const objet = debut(`CREATE (?:TABLE|VIEW|INDEX|(?:CONSTRAINT )?TRIGGER) (?:(?:pilotage|vie|demo)\\.)?${nom}\\b`);
   const i = objet >= 0 ? objet : debut(`ALTER TABLE \\w+ ADD CONSTRAINT ${nom}\\b`);
   return i < 0 ? null : sql.slice(i, sql.indexOf(";", i) + 1);
 }

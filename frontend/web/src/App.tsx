@@ -14,10 +14,10 @@ import { Profil } from "./blocs/Profil";
 import type { Flux } from "./direct/flux";
 import { useDirect, useVersion } from "./direct/useDirect";
 import { dateHeure, heure, kgCo2, mois, numeroCapteur, pluriel, pm25, tnd, typographier } from "./format";
+import { adresse, usePage, type VuePage } from "./page";
 import type { Cle, Tableau } from "./types";
 
-type VuePage = "tableau" | "base";
-const SECTIONS: Record<VuePage, [string, string][]> = {
+const SECTIONS: Record<Exclude<VuePage, "accueil">, [string, string][]> = {
   tableau: [
     ["air", "Air"],
     ["capteurs", "Capteurs"],
@@ -35,24 +35,6 @@ const SECTIONS: Record<VuePage, [string, string][]> = {
   ],
 };
 const AVEC_DIRECT: [string, string][] = [SECTIONS.tableau[0]!, ["direct", "Direct"], ...SECTIONS.tableau.slice(1)];
-
-/** Page affichée, dans l'adresse : le bouton « Précédent » du navigateur fonctionne. */
-function usePage() {
-  const lire = (): VuePage => (new URLSearchParams(location.search).get("vue") === "base" ? "base" : "tableau");
-  const [page, setPage] = useState(lire);
-  useEffect(() => {
-    const suivre = () => setPage(lire());
-    addEventListener("popstate", suivre);
-    return () => removeEventListener("popstate", suivre);
-  }, []);
-  const ouvrir = (vue: VuePage, parametres: Record<string, string> = {}) => {
-    const p = new URLSearchParams({ ...(vue === "base" ? { vue } : {}), ...parametres });
-    history.pushState(null, "", `/${p.size ? `?${p}` : ""}`);
-    setPage(vue);
-    window.scrollTo(0, 0);
-  };
-  return [page, ouvrir] as const;
-}
 
 /** Arrondissement choisi, gardé dans l'adresse pour pouvoir partager ou recharger la page. */
 function useChoix() {
@@ -79,7 +61,7 @@ function useTheme() {
 }
 
 /** Section en cours de lecture, soulignée dans l'en-tête. */
-function useSection(pret: boolean, page: VuePage, direct: boolean) {
+function useSection(pret: boolean, page: Exclude<VuePage, "accueil">, direct: boolean) {
   const sections = page === "tableau" && direct ? AVEC_DIRECT : SECTIONS[page];
   const [section, setSection] = useState(sections[0]![0]);
   useEffect(() => {
@@ -117,7 +99,8 @@ export function App() {
   // Une adresse peut nommer un arrondissement qui n'existe pas.
   const choix = choixBrut && arrondissements.includes(choixBrut) ? choixBrut : null;
 
-  const [page, ouvrir] = usePage();
+  const [vue, ouvrir] = usePage();
+  const page = vue === "base" ? "base" : "tableau";
   const [section, sections] = useSection(d !== null, page, flux !== null);
 
   useEffect(() => {
@@ -135,10 +118,10 @@ export function App() {
       <header className="entete">
         <span className="marque">Neo-Sousse 2030</span>
         <nav className="pages" aria-label="Pages">
-          {([["tableau", "Tableau de bord"], ["base", "Base de données"]] as const).map(([vue, nom]) => (
+          {([["accueil", "Accueil"], ["tableau", "Tableau de bord"], ["base", "Base de données"]] as const).map(([vue, nom]) => (
             <a
               key={vue}
-              href={vue === "base" ? "/?vue=base" : "/"}
+              href={adresse(vue)}
               aria-current={vue === page ? "page" : undefined}
               onClick={(e) => {
                 if (e.ctrlKey || e.metaKey || e.shiftKey) return;

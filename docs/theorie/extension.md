@@ -117,3 +117,13 @@ Les mesures de Q9 portaient sur 10 896 relevés et moins de 2 ms : elles ne disa
 **Lecture.** L'index couvrant est le plus rapide et lit 92 blocs contre 903 par la clé primaire. Mais il pèse autant qu'elle. La clé primaire s'en sort bien alors qu'elle commence par le capteur, car PostgreSQL 18 sait la parcourir par sauts (*skip scan*, 151 recherches). Un BRIN, presque aussi rapide, est 8 000 fois plus petit : ce serait notre choix si l'espace ou le débit d'écriture devenait critique. Il suppose que les relevés arrivent dans l'ordre du temps.
 
 L'agrégat garde la somme et l'effectif, pas la moyenne : une moyenne de moyennes serait fausse quand les heures n'ont pas le même nombre de relevés. L'écart avec le calcul brut est nul.
+
+## Questions des habitants (`sql/11_vie_quotidienne.sql`)
+
+La page d'accueil répond à des questions simples : où l'air est-il pollué, où fait-il chaud, où y a-t-il du monde ? Il manquait la température et les passants.
+
+**Aucune table n'est ajoutée.** `TEMP` et `PIETONS` sont deux lignes de `grandeur`, et deux lignes de `compatibilite` les rattachent aux sondes d'air et aux compteurs de trafic. C'est l'intérêt d'avoir séparé `grandeur` de `mesure` : une colonne par grandeur aurait demandé de modifier la table et tous ses utilisateurs. Les dépendances fonctionnelles ne changent pas, donc les formes normales non plus.
+
+Le schéma `vie` contient neuf vues, lisibles par `smartcity_lecture`. Une zone sans relevé récent n'y a pas de ligne : ainsi l'absence de mesure ne devient jamais un zéro. `v_consultations` ne donne que des nombres de participants.
+
+Limites : les valeurs sont inventées ([hypothèses](../hypotheses.md#page-des-habitants)), et Sousse Nord n'a ni température ni compteur en service. Le pollen, la fumée de cigarette et le bruit ne sont pas mesurés ; ils demanderaient de vrais capteurs, pas seulement des lignes de plus.

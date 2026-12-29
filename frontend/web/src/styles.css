@@ -32,7 +32,7 @@
 
   --marge: clamp(20px, 4.5vw, 72px);
   font-family: "Archivo Variable", system-ui, sans-serif;
-  font-size: 17px;
+  font-size: 106.25%; /* 17px, et suit la taille de texte réglée dans le navigateur */
   line-height: 1.5;
   color: var(--encre);
   background: var(--page);
@@ -640,7 +640,7 @@ th code { display: block; font-weight: 400; font-size: 0.72rem; color: var(--enc
 .bout { font-size: 14px; font-weight: 560; fill: var(--encre); transition: opacity 0.3s; }
 
 /* --- Écrans étroits --- */
-@media (max-width: 1420px) {
+@media (max-width: 1520px) {
   .sections { display: none; }
   .pages { margin-right: auto; }
 }
@@ -680,7 +680,7 @@ th code { display: block; font-weight: 400; font-size: 0.72rem; color: var(--enc
   .entete button { padding: 0 10px; min-width: 0; }
   .station text { font-size: 12px; }
   .station .nom-station { font-size: 12.5px; }
-  :root { font-size: 16px; scroll-padding-top: 12px; }
+  :root { font-size: 100%; scroll-padding-top: 12px; }
   .pages { order: 4; flex: 1 0 100%; margin: 0; }
   .pages a { flex: 1; text-align: center; padding: 8px 4px; }
   .marque { margin-right: auto; }

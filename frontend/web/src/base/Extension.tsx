@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Sql } from "../blocs/Preuves";
-import { ANALYSES, type Ajout, REGLES, VOLUME } from "./extension";
+import { ANALYSES, type Ajout, REGLES, VIE, VOLUME } from "./extension";
 import { definition } from "./modele";
 
-const TOUS = [...REGLES, ...ANALYSES];
+const TOUS = [...REGLES, ...ANALYSES, ...VIE];
 
 /** « ?analyse=priorite » ouvre directement l'analyse correspondante du tableau de bord. */
 const demandee = () => {
@@ -17,6 +17,7 @@ export function Extension({ sql }: { sql: string }) {
   useEffect(() => {
     if (demandee() >= 0) racine.current!.closest("section")!.scrollIntoView();
   }, []);
+  const vie = definition(sql, "v_chaleur") != null;
   const a = TOUS[rang]!;
   const liste = (titre: string, ajouts: Ajout[], debut: number) => (
     <div>
@@ -35,6 +36,7 @@ export function Extension({ sql }: { sql: string }) {
       <div className="listes">
         {liste("Règles ajoutées", REGLES, 0)}
         {liste("Analyses ajoutées", ANALYSES, REGLES.length)}
+        {vie && liste("Questions des habitants", VIE, REGLES.length + ANALYSES.length)}
       </div>
       <div className="console" key={rang}>
         <p className="technique">{a.technique}</p>

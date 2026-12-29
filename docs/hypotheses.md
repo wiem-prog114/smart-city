@@ -29,6 +29,15 @@ L'enseignant ne pouvant pas être consulté, ces choix sont **arrêtés** pour l
 - **Date d'installation sur le capteur.** Un propriétaire qui possède deux capteurs peut les avoir installés à des dates différentes ; la placer sur le propriétaire créerait une DF fausse. Le sujet la cite près du propriétaire, mais elle ne peut décrire que le capteur.
 - **PM2.5 sur 24 h.** C'est le polluant de référence le plus courant pour la qualité de l'air urbaine, et les capteurs d'air du parc le mesurent tous ; 24 h correspond à la durée de référence de ses valeurs guides journalières.
 
+## Page des habitants
+
+- **Quatre mots pour l'air**, d'après la moyenne de PM2.5 sur 24 h : bon jusqu'à 15 µg/m³, moyen jusqu'à 25, mauvais jusqu'à 50, très mauvais au-delà. 15 est la valeur guide journalière de l'OMS (2021) ; 25 et 50 sont ses cibles intermédiaires 4 et 2 ([résumé](https://www.airclim.org/who-air-quality-guidelines)). Les mots sont notre choix.
+- **Conseils par personne** : enfants, personnes âgées, femmes enceintes et asthmatiques réduisent leurs efforts avant les autres, comme dans le [guide AirNow](https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf) de l'agence américaine de l'environnement. Ses seuils diffèrent des nôtres. Ces conseils ne remplacent pas un médecin.
+- **Chaleur** : à partir de 30 °C (notre choix, l'OMS ne donne pas de seuil), la page conseille de boire et de rester au frais aux heures les plus chaudes ([OMS Europe](https://www.who.int/europe/fr/news/item/23-06-2025-how-summer-heat-impacts-health-and-how-to--keepcool)).
+- **Températures de démonstration** : minimum et maximum moyens de Sousse par mois, 1991-2020 ([climat de Sousse](https://www.climatsetvoyages.com/climat/tunisie/sousse)). L'écart entre quartiers (jusqu'à 1,8 °C la nuit) est inventé. `mesure.valeur` refuse les valeurs négatives : sans conséquence à Sousse, à revoir pour une ville où il gèle.
+- **Voitures et piétons de démonstration** : niveaux inventés, plus élevés en ville qu'à Riadh, avec des pointes. Les bornes « peu, assez, beaucoup » sont notre choix.
+- **Numéros d'urgence** : 190, 197 et 198 ([ministère français des Affaires étrangères](https://www.diplomatie.gouv.fr/fr/information-par-pays/tunisie/conseils-aux-voyageurs-contacts-utiles)).
+
 ## Gain de CO₂ par kilomètre
 
 Gain = émissions du véhicule diesel remplacé − émissions du véhicule municipal, à l'usage. Sources consultées le 29/12/2026.

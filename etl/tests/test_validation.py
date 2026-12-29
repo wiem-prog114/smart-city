@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from smartcity_etl.validation import LigneInvalide, Referentiel, dedoublonner, valider_ligne, verifier_entete
+from smartcity_etl.validation import GRANDEURS_PAR_TYPE, LigneInvalide, Referentiel, dedoublonner, valider_ligne, verifier_entete
 
 AIR = "00000000-0000-4000-8000-000000000001"
 
@@ -92,3 +92,9 @@ def test_releve_avant_installation(referentiel):
     valider_ligne(ligne(instant="2026-12-15T23:30:00Z"), ref)
     with pytest.raises(LigneInvalide, match="installation"):
         valider_ligne(ligne(instant="2026-12-15T22:30:00Z"), ref)
+
+
+def test_temperature_et_pietons():
+    """Grandeurs de sql/11 : acceptées pour leur capteur, refusées ailleurs."""
+    assert "TEMP" in GRANDEURS_PAR_TYPE["qualité de l’air"] and "PIETONS" in GRANDEURS_PAR_TYPE["trafic"]
+    assert not any("TEMP" in g for t, g in GRANDEURS_PAR_TYPE.items() if t != "qualité de l’air")
