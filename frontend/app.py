@@ -3,10 +3,11 @@
 Lancement depuis la racine du dépôt : python frontend/app.py
 Puis http://localhost:8501
 
-Il fait trois choses, et n'a aucune requête SQL à lui :
+Il fait quatre choses, et n'a aucune requête SQL à lui :
 - GET /api/tableau : les neuf sources de db.py en JSON, avec le texte SQL
   réellement exécuté par db.py et sa durée, plus celles de l'extension
   « pilotage » si elle est chargée dans la base ;
+- GET /api/flux : en mode direct, chaque écriture validée par PostgreSQL ;
 - GET /api/sql : le texte des fichiers de sql/, que la page « Base de données »
   analyse et explique ;
 - le reste : l'interface React compilée (web/dist) et le fond de carte.
@@ -25,17 +26,19 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import psycopg2
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg2.extensions import cursor as Curseur
 
 RACINE = Path(__file__).resolve().parent
 sys.path.insert(0, str(RACINE))
 import db  # noqa: E402
+from flux import Diffuseur  # noqa: E402
 
 NOM_FUSEAU = "Africa/Tunis"
 FUSEAU = ZoneInfo(NOM_FUSEAU)
 DUREE_CACHE_S = 60
+AGE_MIN_DIRECT_S = 3  # en direct, une relecture au plus toutes les 3 s, quel que soit le nombre de pages
 HOTE, PORT = "127.0.0.1", 8501  # poste local seulement : pas d'accès depuis le réseau
 
 # Clé JSON -> fonction de db.py (cherchée à l'appel).
@@ -113,6 +116,7 @@ def lire_tout() -> dict:
                 taux_global = db.taux_global(df)
         pilotage = ({cle: lire(fonction)[1] for cle, fonction in PILOTAGE.items()}
                     if db.pilotage_present(conn) else None)
+        direct = db.etat_direct(conn)
     finally:
         conn.close()
     return {
@@ -126,6 +130,7 @@ def lire_tout() -> dict:
         },
         "sources": sources,
         "pilotage": pilotage,
+        "direct": direct,
     }
 
 
@@ -137,17 +142,25 @@ class Cache:
         self.vider()
 
     def vider(self):
-        self._donnees, self._lu_a = None, 0.0
+        self._donnees, self._lu_a, self._perime = None, 0.0, False
+
+    def perimer(self):
+        """La base a changé : la prochaine demande relit, si la lecture n'est pas toute fraîche."""
+        self._perime = True
 
     def lire(self, actualiser: bool = False) -> dict:
         with self._verrou:
-            if actualiser or self._donnees is None or time.monotonic() - self._lu_a > DUREE_CACHE_S:
+            age = time.monotonic() - self._lu_a
+            if (actualiser or self._donnees is None or age > DUREE_CACHE_S
+                    or (self._perime and age > AGE_MIN_DIRECT_S)):
+                self._perime = False
                 self._donnees = lire_tout()
                 self._lu_a = time.monotonic()
             return self._donnees
 
 
 cache = Cache()
+diffuseur = Diffuseur(cache.perimer)
 app = FastAPI(title="Neo-Sousse 2030", docs_url=None, redoc_url=None, openapi_url=None)
 
 
@@ -162,6 +175,12 @@ def tableau(actualiser: bool = False):
         return JSONResponse({"erreur": f"La base répond mais la lecture a échoué : {detail}. "
                              "Les vues du contrat (sql/04_views.sql) sont-elles chargées "
                              "dans cette base ?"}, status_code=500)
+
+
+@app.get("/api/flux")
+async def flux():
+    return StreamingResponse(diffuseur.suivre(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @app.get("/api/sql")
@@ -180,4 +199,5 @@ if __name__ == "__main__":
 
     port = int(os.environ.get("PORT", PORT))
     print(f"Tableau de bord : http://localhost:{port} (Ctrl+C pour arrêter)", flush=True)
-    uvicorn.run(app, host=HOTE, port=port, log_level="warning")
+    uvicorn.run(app, host=HOTE, port=port, log_level="warning",
+                timeout_graceful_shutdown=1)  # une page en direct ne bloque pas l'arrêt

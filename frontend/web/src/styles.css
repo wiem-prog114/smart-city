@@ -133,7 +133,7 @@ button.lien:hover { text-decoration-thickness: 3px; }
 .pages { display: flex; margin-left: 10px; padding: 3px; border-radius: 8px; background: var(--creux); }
 .pages a { padding: 6px 14px; border-radius: 6px; }
 .pages a[aria-current] { color: var(--encre); font-weight: 600; background: var(--page); box-shadow: 0 0 0 1px var(--trait); }
-.sections { display: flex; gap: 16px; margin: 0 auto 0 10px; }
+.sections { display: flex; gap: clamp(9px, 7.7vw - 100px, 16px); margin: 0 auto 0 6px; }
 .sections a { padding: 6px 0; border-bottom: 2px solid transparent; }
 .sections a[aria-current] { color: var(--encre); border-color: var(--encre); }
 .entete select { border-color: var(--trait); max-width: 238px; font-size: 0.92rem; }
@@ -598,8 +598,49 @@ th code { display: block; font-weight: 400; font-size: 0.72rem; color: var(--enc
 .index { display: grid; gap: 28px; margin-top: 36px; }
 .index dd { display: grid; gap: 8px; }
 
+/* --- Mode direct --- */
+.barre, .piste i, .paire i { transition: width 0.7s cubic-bezier(.3, .9, .3, 1), background-color 0.7s; }
+.parc i { transition: background-color 0.6s; }
+.zones li { position: relative; }
+.etat-direct { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 12px; border-radius: 6px; background: var(--creux); }
+.entete .etat-direct { color: var(--encre); }
+.etat-direct[aria-current] { box-shadow: inset 0 -2px 0 var(--encre); }
+.etat-direct i { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--pm-2); flex: none; }
+.etat-direct.vivant i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: battre 1.1s ease-out both; }
+@keyframes battre { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.1); opacity: 0; } }
+.etat-direct.suspendu i { border-radius: 1px; background: var(--encre-2); }
+.etat-direct.rompu { background: var(--choix); }
+.entete .etat-direct.rompu { color: #0b2a35; }
+.etat-direct.rompu i { background: none; border: 2px solid #0b2a35; }
+
+.direct h3 { margin-top: 14px; }
+.direct .dernier-releve { min-height: 3em; font-variant-numeric: tabular-nums; }
+.direct .figure { display: grid; gap: 34px; align-content: start; }
+.journal { display: grid; gap: 10px; width: 100%; font-size: 0.92rem; line-height: 1.4; }
+.journal li { padding-left: 14px; border-left: 3px solid var(--serie-1); overflow-wrap: anywhere; }
+.journal .refus { display: block; border-color: var(--refus); }
+.journal .panne { border-color: var(--serie-2); }
+.journal time { display: block; font-size: 0.8rem; color: var(--encre-2); font-variant-numeric: tabular-nums; }
+.chemin svg, .releves svg { display: block; overflow: visible; }
+.chemin .note { margin-top: 6px; max-width: 78ch; }
+.voie { stroke: var(--axe); stroke-width: 2; }
+.station rect { fill: var(--creux); stroke: var(--trait); }
+.station text { font-size: 13px; text-anchor: middle; fill: var(--encre-2); font-variant-numeric: tabular-nums; }
+.station .nom-station { font-size: 15px; font-weight: 620; fill: var(--encre); }
+.paquet { fill: var(--serie-1); }
+.paquet.releve { fill: var(--pm-1); }
+.paquet.refuse { fill: var(--refus); }
+.paquet.evenement { fill: var(--serie-2); }
+.releves h3 { margin: 0 0 10px; }
+.releves svg { touch-action: pan-y; }
+.serie path { fill: none; stroke: var(--encre-2); stroke-opacity: 0.35; stroke-width: 1.5; }
+.serie circle { stroke: var(--page); stroke-width: 1.5; }
+.serie.choisie path { stroke: var(--encre); stroke-opacity: 1; stroke-width: 2; }
+.serie.effacee, .bout.effacee { opacity: 0.25; }
+.bout { font-size: 14px; font-weight: 560; fill: var(--encre); transition: opacity 0.3s; }
+
 /* --- Écrans étroits --- */
-@media (max-width: 1400px) {
+@media (max-width: 1420px) {
   .sections { display: none; }
   .pages { margin-right: auto; }
 }
@@ -629,12 +670,16 @@ th code { display: block; font-weight: 400; font-size: 0.72rem; color: var(--enc
   .cote-a-cote .bloc { display: flex; flex-direction: column; }
   .cote-a-cote .bloc + .bloc { padding-left: var(--marge); }
 }
-@media (max-width: 960px) {
+@media (max-width: 1050px) {
   html { scroll-padding-top: 12px; }
   .entete { position: static; flex-wrap: wrap; gap: 8px; }
   .entete select { order: 5; flex: 1 0 100%; max-width: none; }
 }
 @media (max-width: 560px) {
+  .etat-direct { padding: 0 9px; gap: 7px; font-size: 0.82rem !important; }
+  .entete button { padding: 0 10px; min-width: 0; }
+  .station text { font-size: 12px; }
+  .station .nom-station { font-size: 12.5px; }
   :root { font-size: 16px; scroll-padding-top: 12px; }
   .pages { order: 4; flex: 1 0 100%; margin: 0; }
   .pages a { flex: 1; text-align: center; padding: 8px 4px; }

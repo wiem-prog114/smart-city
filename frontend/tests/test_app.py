@@ -57,12 +57,14 @@ def test_etats_vides(client, monkeypatch):
     for cle, fonction in serveur.SOURCES.items():
         monkeypatch.setattr(db, fonction, lambda conn, c=colonnes[cle]: pd.DataFrame(columns=c))
     monkeypatch.setattr(db, "pilotage_present", lambda conn: False)
+    monkeypatch.setattr(db, "etat_direct", lambda conn: None)
     monkeypatch.setattr(db, "predictif_mois", lambda conn: pd.DataFrame(
         {"nb_interventions": [0], "economie_tnd": [0.0]}))
     d = lire(client)
     # (0, 0) est un vrai résultat ; un taux sans capteur est null, jamais 0.
     assert d["sources"]["predictif"]["lignes"] == [{"nb_interventions": 0, "economie_tnd": 0.0}]
     assert d["taux_global"] is None
+    assert d["direct"] is None
     assert d["pilotage"] is None  # extension absente : ni erreur, ni bloc vide
     assert all(s["lignes"] == [] for cle, s in d["sources"].items() if cle != "predictif")
     assert d["messages"] == {"sans_pm25": db.MESSAGE_SANS_PM25,
@@ -175,3 +177,20 @@ def test_extension_pilotage(base, client):
     assert not mesurees & {z["arrondissement"] for z in p["estimation"]}
     assert {v["arrondissement"] for v in p["validation"]} == mesurees
     assert all(e["pm25_moyen"] > db.SEUIL_EPISODE for e in p["episodes"])
+
+
+# --- Mode direct ------------------------------------------------------------------
+
+def test_cache_perime_relit_sans_harceler_la_base(monkeypatch):
+    lectures, horloge = [], [100.0]
+    monkeypatch.setattr(serveur, "lire_tout", lambda: lectures.append(1) or {"n": len(lectures)})
+    monkeypatch.setattr(serveur.time, "monotonic", lambda: horloge[0])
+    cache = serveur.Cache()
+    assert cache.lire()["n"] == 1
+    cache.perimer()
+    horloge[0] += 1
+    assert cache.lire()["n"] == 1  # lecture toute fraîche : on la garde
+    horloge[0] += serveur.AGE_MIN_DIRECT_S
+    assert cache.lire()["n"] == 2
+    horloge[0] += 10
+    assert cache.lire()["n"] == 2  # rien de nouveau : le cache de 60 s vaut toujours

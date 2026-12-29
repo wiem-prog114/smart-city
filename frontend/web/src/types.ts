@@ -134,6 +134,8 @@ export interface Tableau {
   taux_global: number | null;
   messages: { sans_pm25: string; sans_pm25_7j: string };
   sources: { [C in CleSource]: Source<Lignes[C]> };
+  /** Origine du flux en mode direct ; null ou absent quand la base ne bouge pas. */
+  direct?: { libelle: string; demarre_le: string } | null;
   /** null si l'extension n'est pas chargée dans la base. */
   pilotage?: { [C in ClePilotage]: Source<LignesPilotage[C]> } | null;
 }

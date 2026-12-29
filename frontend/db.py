@@ -187,6 +187,44 @@ def validation_estimation(conn) -> pd.DataFrame:
                        "FROM pilotage.v_validation_estimation ORDER BY erreur, arrondissement")
 
 
+# --- Mode direct (facultatif) : schéma direct de simulateur/direct.sql ------
+
+def etat_direct(conn) -> dict | None:
+    """Origine du flux et heure de départ, ou None si la base n'est pas en direct."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM pg_namespace WHERE nspname = 'direct' "
+                    "AND has_schema_privilege(oid, 'USAGE')")
+        if not cur.fetchone()[0]:
+            return None
+        cur.execute("SELECT libelle, demarre_le FROM direct.source")
+        libelle, demarre_le = cur.fetchone()
+    return {"libelle": libelle, "demarre_le": demarre_le.isoformat()}
+
+
+def ecouter_direct():
+    """Connexion en lecture seule abonnée au canal « direct »."""
+    conn = connecter()
+    with conn.cursor() as cur:
+        cur.execute("LISTEN direct")
+    return conn
+
+
+def reprise_direct() -> dict:
+    """Les dernières minutes, pour une page ouverte en cours de route."""
+    conn = connecter()
+    try:
+        if etat_direct(conn) is None:
+            return {"releves": [], "traces": []}
+        releves = _lire(conn, "SELECT capteur::text, zone, instant, valeur FROM direct.v_releves_recents "
+                              "ORDER BY instant")
+        traces = _lire(conn, "SELECT plaque, instant, latitude, longitude FROM direct.v_traces_recentes "
+                             "ORDER BY instant")
+    finally:
+        conn.close()
+    return {nom: [{**ligne, "instant": ligne["instant"].isoformat()} for ligne in df.to_dict("records")]
+            for nom, df in (("releves", releves), ("traces", traces))}
+
+
 # --- Présentation ----------------------------------------------------------
 
 # Les données de démonstration sont datées au chargement : une base chargée la

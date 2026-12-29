@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { decimal, ilYA, numeroCapteur, pluriel, pm25 } from "../format";
+import { decimal, entier, ilYA, numeroCapteur, pluriel, pm25 } from "../format";
+import type { Flux } from "../direct/flux";
+import { useVersion } from "../direct/useDirect";
+import { mouvementReduit, Nombre } from "../mouvement";
 import type { Estimation, Mesure, Vehicule, Zone } from "../types";
+import { dessinerDirect, type Onde, ondes as ondesDe } from "./direct";
 import { cadrer, ECHELLE_CAPTEURS, interpoler, limiter, projeter, type Point, type Vue } from "./projection";
 import { dessinerChaleur, dessinerFond, dessinerGrains, dessinerRues, type Fond, preparer, semer, type Traces } from "./rendu";
 
@@ -9,7 +13,6 @@ const VILLE_LARGE: Point[] = [{ x: -6000, y: -6500 }, { x: 4400, y: 5700 }];
 const VILLE_ETROITE: Point[] = [{ x: -5200, y: -6700 }, { x: 1800, y: 6200 }];
 const DUREE_VOL = 1100;
 const DUREE_ARRIVEE = 1800;
-const mouvementReduit = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 interface Props {
   mesures: Mesure[];
@@ -24,13 +27,17 @@ interface Props {
   theme: string;
   survol: string | null;
   survoler: (zone: string | null) => void;
+  /** Mode direct : les positions et les relevés arrivent par le flux. */
+  flux: Flux | null;
 }
 
-export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, maintenant, theme, survol, survoler }: Props) {
+export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, maintenant, theme, survol, survoler, flux }: Props) {
   const cadre = useRef<HTMLDivElement>(null);
   const toileFond = useRef<HTMLCanvasElement>(null);
   const toileRues = useRef<HTMLCanvasElement>(null);
   const toileGrains = useRef<HTMLCanvasElement>(null);
+  const toileDirect = useRef<HTMLCanvasElement>(null);
+  const boutons = useRef(new Map<string, HTMLButtonElement>());
   const traces = useRef<Traces | null>(null);
   const vueCourante = useRef<Vue | null>(null);
   const vol = useRef(0);
@@ -158,6 +165,66 @@ export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, 
     if (thermique && vue) dessinerChaleur(toileGrains.current!, taille.l, taille.h, vue, nuages);
   }, [thermique, vue, taille, nuages, theme]);
 
+  // Mode direct : ondes des relevés, traînées, véhicules qui glissent, caméra qui suit.
+  useVersion(flux);
+  const suivi = useRef(plaque);
+  suivi.current = flux ? plaque : null;
+  const enVolRef = useRef(enVol);
+  enVolRef.current = enVol;
+  const plaques = vehicules.map((v) => v.plaque).join("|");
+  useEffect(() => {
+    if (!flux || !taille.l) return;
+    const fixe = mouvementReduit();
+    let actives: Onde[] = [];
+    let image = 0;
+    let dernier = 0;
+    let aLEcran = true;
+    const dessiner = (t: number) => {
+      const v = vueCourante.current;
+      if (!v) return;
+      actives = actives.filter((o) => t - o.t < o.duree);
+      const trajets = flotte ? plaques.split("|").map((p) => flux.trace(p)) : [];
+      dessinerDirect(toileDirect.current!, taille.l, taille.h, v, trajets, actives, t);
+      plaques.split("|").forEach((p, i) => {
+        const ici = trajets[i]?.at(-1);
+        const b = boutons.current.get(p);
+        if (!ici || !b) return;
+        const [dx, dy] = [(ici.x - v.x) * v.k, (ici.y - v.y) * v.k];
+        b.style.left = `${taille.l / 2 + dx}px`;
+        b.style.top = `${taille.h / 2 + dy}px`;
+        if (suivi.current === p && !enVolRef.current && !prise.current && (Math.abs(dx) > taille.l * 0.22 || Math.abs(dy) > taille.h * 0.2))
+          volerVers(limiter({ x: ici.x, y: ici.y, k: v.k }), 1200);
+      });
+    };
+    const cesser = flux.observer((e) => {
+      if (fixe) requestAnimationFrame(dessiner);
+      else if (!document.hidden) actives.push(...ondesDe(e, performance.now()));
+    });
+    if (fixe) requestAnimationFrame(dessiner);
+    else
+      image = requestAnimationFrame(function boucle(t) {
+        if (aLEcran && t - dernier > 30) {
+          dernier = t;
+          dessiner(t);
+        }
+        image = requestAnimationFrame(boucle);
+      });
+    const observateur = new IntersectionObserver(([e]) => (aLEcran = e!.isIntersecting));
+    observateur.observe(cadre.current!);
+    return () => {
+      cesser();
+      cancelAnimationFrame(image);
+      observateur.disconnect();
+    };
+    // `vue` compte quand rien n'est animé : la carte doit être redessinée après un déplacement.
+  }, [flux, taille, flotte, plaques, volerVers, flux && mouvementReduit() ? vue : null]);
+  const choisirVehicule = (p: string) => {
+    if (plaque === p) return setPlaque(null);
+    setPlaque(p);
+    const ici = flux?.position(p);
+    if (ici && vueCourante.current) volerVers(limiter({ ...ici, k: Math.max(vueCourante.current.k, 0.22) }));
+  };
+
   /** Change d'échelle en gardant fixe le point visé (le centre par défaut). */
   const zoomer = useCallback(
     (facteur: number, clientX?: number, clientY?: number, duree = 350) => {
@@ -202,6 +269,7 @@ export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, 
   const saisir = (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse" || e.button !== 0 || !vueCourante.current) return;
     cancelAnimationFrame(vol.current);
+    setPlaque(null); // prendre la carte en main arrête le suivi
     prise.current = { x: e.clientX, y: e.clientY, vue: vueCourante.current };
     e.currentTarget.setPointerCapture(e.pointerId);
     setEnVol(true);
@@ -228,6 +296,7 @@ export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, 
       <canvas ref={toileFond} aria-hidden="true" />
       <canvas ref={toileRues} className={enVol ? "rues en-vol" : "rues"} aria-hidden="true" />
       <canvas ref={toileGrains} aria-hidden="true" />
+      {flux && <canvas ref={toileDirect} aria-hidden="true" />}
       <div
         className="prise"
         onPointerDown={saisir}
@@ -255,7 +324,7 @@ export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, 
               aria-label={`${z.arrondissement}, ${pm25(z.pm25_moyen)}. Voir ses capteurs.`}
             >
               <span>
-                <b>{z.arrondissement.replace("Sousse ", "")}</b> {decimal(z.pm25_moyen)}
+                <b>{z.arrondissement.replace("Sousse ", "")}</b> <Nombre valeur={z.pm25_moyen} format={decimal} />
               </span>
             </button>
           );
@@ -264,7 +333,7 @@ export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, 
         <ul className="reperes" aria-label="Capteurs avec mesure récente">
           {capteurs.map((c) => (
             <li key={c.uuid_capteur} className="repere-capteur" style={ecran(c)}>
-              <b>{pm25(c.pm25_moyen)}</b>
+              <b><Nombre valeur={c.pm25_moyen} format={pm25} /></b>
               <span>capteur {numeroCapteur(c.uuid_capteur)}</span>
             </li>
           ))}
@@ -283,19 +352,23 @@ export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, 
         vehicules.map((v) => (
           <button
             key={v.plaque}
+            ref={(b) => {
+              if (b) boutons.current.set(v.plaque, b);
+              else boutons.current.delete(v.plaque);
+            }}
             className="vehicule"
-            style={ecran(projeter(v.longitude, v.latitude))}
+            style={ecran(flux?.position(v.plaque) ?? projeter(v.longitude, v.latitude))}
             aria-expanded={plaque === v.plaque}
-            aria-label={`${v.type} ${v.plaque}, position reçue ${ilYA(v.instant, maintenant)}`}
-            onClick={() => setPlaque(plaque === v.plaque ? null : v.plaque)}
+            aria-label={`${v.type} ${v.plaque}, ${flux ? "suivre sur la carte" : `position reçue ${ilYA(v.instant, maintenant)}`}`}
+            onClick={() => choisirVehicule(v.plaque)}
             onKeyDown={(e) => e.key === "Escape" && setPlaque(null)}
-            onBlur={() => setPlaque(null)}
+            onBlur={() => !flux && setPlaque(null)}
           >
             <i />
             <span>
               <b>{v.type}</b>
               {v.plaque}, {v.energie}
-              <small>{ilYA(v.instant, maintenant)}</small>
+              <small>{flux ? `${entier(flux.vitesse(v.plaque))}\u00a0km/h${plaque === v.plaque ? ", suivi" : ", cliquez pour suivre"}` : ilYA(v.instant, maintenant)}</small>
             </span>
           </button>
         ))}
@@ -311,8 +384,15 @@ export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, 
             <i /><span>Véhicules</span>
           </button>
         )}
-        {(choix || detail) && (
-          <button className="ville" onClick={() => (choix ? choisir(null) : cible && volerVers(cible))}>
+        {(choix || detail || (flux && plaque)) && (
+          <button
+            className="ville"
+            onClick={() => {
+              setPlaque(null);
+              if (choix) choisir(null);
+              else if (cible) volerVers(cible);
+            }}
+          >
             Toute la ville
           </button>
         )}

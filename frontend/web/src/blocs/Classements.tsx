@@ -1,4 +1,5 @@
 import { kgCo2, score } from "../format";
+import { useGlissement } from "../mouvement";
 import type { Citoyen, Trajet } from "../types";
 
 /** Même valeur, même rang : l'ordre affiché reste celui de la vue. */
@@ -23,10 +24,11 @@ export function Citoyens({ lignes }: { lignes: Citoyen[] }) {
 /** Chaque ligne est un trajet : sa longueur est proportionnelle au CO₂ économisé. */
 export function Trajets({ lignes }: { lignes: Trajet[] }) {
   const max = Math.max(...lignes.map((t) => t.economie_co2_kg), 1);
+  const liste = useGlissement<HTMLOListElement>();
   return (
-    <ol className="classement trajets">
+    <ol ref={liste} className="classement trajets">
       {lignes.map((t) => (
-        <li key={t.id_trajet}>
+        <li key={t.id_trajet} data-cle={t.id_trajet}>
           <span className="rang">{rang(lignes, "economie_co2_kg", t)}</span>
           <span className="nom">
             {t.origine} <span aria-hidden="true">→</span>

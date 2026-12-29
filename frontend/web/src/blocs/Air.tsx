@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Carte } from "../carte/Carte";
 import { niveauPm } from "../carte/rendu";
 import { decimal, pm25, REPERE_OMS, typographier } from "../format";
+import type { Flux } from "../direct/flux";
+import { Nombre, useGlissement } from "../mouvement";
 import type { Tableau } from "../types";
 import { BoutonPreuves, type Prouver, Vide } from "./Bloc";
 
@@ -11,6 +13,7 @@ interface Props {
   choisir: (zone: string | null) => void;
   prouver: Prouver;
   theme: string;
+  flux?: Flux | null;
 }
 
 /** « soit 2,2 fois le repère », « sous le repère »… */
@@ -21,8 +24,9 @@ function face(valeur: number) {
   return `soit ${decimal(rapport)}\u00a0fois le repère OMS de ${REPERE_OMS}\u00a0µg/m³`;
 }
 
-export function Air({ d, choix, choisir, prouver, theme }: Props) {
+export function Air({ d, choix, choisir, prouver, theme, flux = null }: Props) {
   const [survol, survoler] = useState<string | null>(null);
+  const liste = useGlissement<HTMLOListElement>();
   const zones = d.sources.zones.lignes;
   const mesures = d.sources.carte.lignes;
   const pire = zones[0];
@@ -44,7 +48,7 @@ export function Air({ d, choix, choisir, prouver, theme }: Props) {
   return (
     <section id="air" className="air">
       <Carte
-        {...{ mesures, zones, choix, choisir, theme, survol, survoler, estimations }}
+        {...{ mesures, zones, choix, choisir, theme, survol, survoler, estimations, flux }}
         vehicules={d.pilotage?.vehicules.lignes ?? []}
         maintenant={d.charge_le}
       />
@@ -65,10 +69,10 @@ export function Air({ d, choix, choisir, prouver, theme }: Props) {
           <Vide>{typographier(d.messages.sans_pm25)}</Vide>
         ) : (
           <>
-            <ol className="zones" style={{ "--oms": `${(100 * REPERE_OMS) / echelle}%` } as React.CSSProperties}>
+            <ol ref={liste} className="zones" style={{ "--oms": `${(100 * REPERE_OMS) / echelle}%` } as React.CSSProperties}>
               <li className="repere-oms" aria-hidden="true"><span>OMS {REPERE_OMS}</span></li>
               {zones.map((z) => (
-                <li key={z.arrondissement}>
+                <li key={z.arrondissement} data-cle={z.arrondissement}>
                   <button
                     onPointerEnter={() => survoler(z.arrondissement)}
                     onPointerLeave={() => survoler(null)}
@@ -76,7 +80,7 @@ export function Air({ d, choix, choisir, prouver, theme }: Props) {
                     onClick={() => choisir(choix === z.arrondissement ? null : z.arrondissement)}
                   >
                     <span className="nom">{z.arrondissement}</span>
-                    <span className="valeur">{decimal(z.pm25_moyen)}</span>
+                    <span className="valeur"><Nombre valeur={z.pm25_moyen} format={decimal} /></span>
                     <span className="piste">
                       <span
                         className="barre"

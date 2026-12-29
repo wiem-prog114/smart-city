@@ -19,6 +19,8 @@ Le script effectue, dans l’ordre :
 
 Le bilan affiché indique les relevés chargés et rejetés, Sousse Nord sur la carte avant puis après l’ETL, et le chemin du rapport. Le script s’arrête à la première erreur. Il est rejouable : chaque lancement supprime et recrée `smart_city_demo`.
 
+Pour voir les données arriver en temps réel, avec des capteurs et des véhicules **simulés**, sur une base à part supprimée à l’arrêt : `powershell -ExecutionPolicy Bypass -File .\direct.ps1` (voir [simulateur/README.md](simulateur/README.md)).
+
 Prérequis :
 - **PostgreSQL 18** démarré sur le port 5433 (voir [Serveur de test](#serveur-de-test)) ; `psql` sur le PATH ou dans `C:\Program Files\PostgreSQL\18\bin`.
 - **`%APPDATA%\postgresql\pgpass.conf`** avec deux lignes, l’une pour `postgres` (création de la base, ETL), l’autre pour `smartcity_lecture` (tableau de bord). Le mot de passe du rôle se définit une fois par serveur (voir [frontend/README.md](frontend/README.md#rôle-de-connexion-en-lecture-seule)). Aucun mot de passe n’est dans le dépôt.

@@ -10,7 +10,7 @@ export const preparer = (fond: Fond): Traces =>
   Object.fromEntries(Object.entries(fond.couches).map(([nom, d]) => [nom, new Path2D(d)]));
 
 /** Ajuste la taille du canvas à son cadre et place l'origine en unités de la ville (mètres). */
-function ouvrir(canvas: HTMLCanvasElement, largeur: number, hauteur: number, vue?: Vue) {
+export function ouvrir(canvas: HTMLCanvasElement, largeur: number, hauteur: number, vue?: Vue) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   if (canvas.width !== Math.round(largeur * dpr) || canvas.height !== Math.round(hauteur * dpr)) {
     canvas.width = Math.round(largeur * dpr);
@@ -26,7 +26,7 @@ function ouvrir(canvas: HTMLCanvasElement, largeur: number, hauteur: number, vue
   return ctx;
 }
 
-const couleur = (nom: string) => getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
+export const couleur = (nom: string) => getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
 
 /** Largeur d'un trait : réelle en mètres, mais jamais sous `min` pixels. */
 const epaisseur = (metres: number, min: number, k: number) => Math.max(metres, min / k);

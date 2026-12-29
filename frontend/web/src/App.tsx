@@ -7,9 +7,12 @@ import { Muets, Parc } from "./blocs/Capteurs";
 import { Citoyens, Trajets } from "./blocs/Classements";
 import { Indicateurs } from "./blocs/Indicateurs";
 import { Couts } from "./blocs/Maintenance";
+import { EnDirect } from "./blocs/EnDirect";
 import { Episodes, Visites } from "./blocs/Pilotage";
 import { Preuves } from "./blocs/Preuves";
 import { Profil } from "./blocs/Profil";
+import type { Flux } from "./direct/flux";
+import { useDirect, useVersion } from "./direct/useDirect";
 import { dateHeure, heure, kgCo2, mois, numeroCapteur, pluriel, pm25, tnd, typographier } from "./format";
 import type { Cle, Tableau } from "./types";
 
@@ -31,6 +34,7 @@ const SECTIONS: Record<VuePage, [string, string][]> = {
     ["extension", "Extension"],
   ],
 };
+const AVEC_DIRECT: [string, string][] = [SECTIONS.tableau[0]!, ["direct", "Direct"], ...SECTIONS.tableau.slice(1)];
 
 /** Page affichée, dans l'adresse : le bouton « Précédent » du navigateur fonctionne. */
 function usePage() {
@@ -75,8 +79,8 @@ function useTheme() {
 }
 
 /** Section en cours de lecture, soulignée dans l'en-tête. */
-function useSection(pret: boolean, page: VuePage) {
-  const sections = SECTIONS[page];
+function useSection(pret: boolean, page: VuePage, direct: boolean) {
+  const sections = page === "tableau" && direct ? AVEC_DIRECT : SECTIONS[page];
   const [section, setSection] = useState(sections[0]![0]);
   useEffect(() => {
     if (!pret) return;
@@ -99,11 +103,13 @@ function useSection(pret: boolean, page: VuePage) {
       removeEventListener("hashchange", suivre);
     };
   }, [pret, sections]);
-  return section;
+  return [section, sections] as const;
 }
 
 export function App() {
-  const { donnees: d, erreur, enCours, actualiser } = useTableau();
+  const [suspendu, suspendre] = useState(false);
+  const { donnees: d, erreur, enCours, actualiser, relire } = useTableau(suspendu);
+  const flux = useDirect(d?.direct?.demarre_le, suspendu, relire);
   const [choixBrut, choisir] = useChoix();
   const [theme, basculer] = useTheme();
   const [preuves, setPreuves] = useState<Cle[] | null>(null);
@@ -112,7 +118,7 @@ export function App() {
   const choix = choixBrut && arrondissements.includes(choixBrut) ? choixBrut : null;
 
   const [page, ouvrir] = usePage();
-  const section = useSection(d !== null, page);
+  const [section, sections] = useSection(d !== null, page, flux !== null);
 
   useEffect(() => {
     document.title = page === "base" ? "Base de données, Neo-Sousse 2030" : choix ? `${choix}, Neo-Sousse 2030` : "Neo-Sousse 2030";
@@ -145,7 +151,7 @@ export function App() {
           ))}
         </nav>
         <nav className="sections" aria-label="Sections">
-          {SECTIONS[page].map(([id, nom]) => (
+          {sections.filter(([id]) => id !== "direct").map(([id, nom]) => (
             <a key={id} href={`#${id}`} aria-current={id === section ? "location" : undefined}>{nom}</a>
           ))}
         </nav>
@@ -157,14 +163,14 @@ export function App() {
                 {arrondissements.map((a) => <option key={a}>{a}</option>)}
               </select>
             )}
-            <button
+            {d && flux ? <EtatDirect flux={flux} suspendu={suspendu} ici={section === "direct"} /> : <button
               onClick={actualiser}
               disabled={enCours}
               className="principal"
               title={d ? `Dernière lecture de la base à ${heure(d.charge_le, d.fuseau)}, heure de Tunis` : undefined}
             >
               {enCours ? "Lecture…" : "Actualiser"}
-            </button>
+            </button>}
           </>
         )}
         <button onClick={basculer} title="Changer de thème">
@@ -181,7 +187,7 @@ export function App() {
           </div>
         )}
         {page === "tableau" && !d && !erreur && <div className="attente" role="status"><p>Lecture de la base…</p></div>}
-        {page === "tableau" && d && <Contenu d={d} choix={choix} choisir={choisir} prouver={setPreuves} theme={theme} />}
+        {page === "tableau" && d && <Contenu d={d} choix={choix} choisir={choisir} prouver={setPreuves} {...{ theme, flux, suspendu, suspendre }} />}
       </main>
       {d && preuves && (
         <Preuves
@@ -199,15 +205,33 @@ export function App() {
   );
 }
 
+/** Témoin de l'en-tête : le flux vit, est suspendu ou s'est interrompu, et il est simulé. */
+function EtatDirect({ flux, suspendu, ici }: { flux: Flux; suspendu: boolean; ici: boolean }) {
+  useVersion(flux);
+  const [etat, texte] = suspendu
+    ? ["suspendu", "Direct suspendu"]
+    : flux.liaison === "rompue"
+      ? ["rompu", "Flux interrompu"]
+      : ["vivant", "Direct, simulé"];
+  return (
+    <a className={`etat-direct ${etat}`} href="#direct" aria-current={ici ? "location" : undefined} title="Capteurs et véhicules simulés. Voir le chemin des données.">
+      <i key={flux.compte.releves} aria-hidden="true" /><span role="status">{texte}</span>
+    </a>
+  );
+}
+
 interface PropsContenu {
   d: Tableau;
   choix: string | null;
   choisir: (zone: string | null) => void;
   prouver: (cles: Cle[]) => void;
   theme: string;
+  flux: Flux | null;
+  suspendu: boolean;
+  suspendre: (s: boolean) => void;
 }
 
-function Contenu({ d, choix, choisir, prouver, theme }: PropsContenu) {
+function Contenu({ d, choix, choisir, prouver, theme, flux, suspendu, suspendre }: PropsContenu) {
   const s = d.sources;
   const filtrer = <L extends { arrondissement: string }>(lignes: L[]) =>
     choix ? lignes.filter((l) => l.arrondissement === choix) : lignes;
@@ -235,8 +259,9 @@ function Contenu({ d, choix, choisir, prouver, theme }: PropsContenu) {
 
   return (
     <>
-      <Air d={d} choix={choix} choisir={choisir} prouver={prouver} theme={theme} />
+      <Air d={d} choix={choix} choisir={choisir} prouver={prouver} theme={theme} flux={flux} />
       <Indicateurs d={d} />
+      {flux && <EnDirect {...{ flux, suspendu, suspendre, choix }} fuseau={d.fuseau} />}
 
       <Bloc
         titre="Profil horaire de la pollution PM2.5"
@@ -330,7 +355,7 @@ function Contenu({ d, choix, choisir, prouver, theme }: PropsContenu) {
       </div>
 
       <footer className="pied">
-        Base « {d.base} », dernier chargement : {dateHeure(d.charge_le, d.fuseau, true)} ({d.fuseau}). Lecture seule.
+        Base « {d.base} », dernier chargement : {dateHeure(d.charge_le, d.fuseau, true)} ({d.fuseau}). Lecture seule.{d.direct && ` ${d.direct.libelle} depuis ${heure(d.direct.demarre_le, d.fuseau)}.`}
       </footer>
     </>
   );

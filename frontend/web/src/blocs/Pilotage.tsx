@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { niveauPm } from "../carte/rendu";
 import { dateHeure, motifs, numeroCapteur, pluriel, pm25 } from "../format";
+import { useGlissement } from "../mouvement";
 import type { Episode, Priorite } from "../types";
 
 const JOUR = 86_400_000;
@@ -85,15 +86,16 @@ const PARTS = [
 ] as const;
 
 export function Visites({ lignes }: { lignes: Priorite[] }) {
+  const liste = useGlissement<HTMLOListElement>();
   const [tout, setTout] = useState(false);
   return (
     <>
       <ul className="legende parts">
         {PARTS.map(([cle, nom, max]) => <li key={cle}><i className={cle} />{nom}, sur {max}</li>)}
       </ul>
-      <ol className="classement visites">
+      <ol ref={liste} className="classement visites">
         {(tout ? lignes : lignes.slice(0, APERCU)).map((c, i) => (
-          <li key={c.uuid_capteur}>
+          <li key={c.uuid_capteur} data-cle={c.uuid_capteur}>
             <span className="rang">{i + 1}</span>
             <span className="nom">Capteur {numeroCapteur(c.uuid_capteur)}<span className="note">{c.type}, {c.arrondissement}</span></span>
             <span className="valeur">{c.score}<span className="note"> / 100</span></span>

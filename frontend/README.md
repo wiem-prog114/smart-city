@@ -57,6 +57,12 @@ python frontend/app.py
 
 L'application s'ouvre sur <http://localhost:8501> (autre port : `$env:PORT = '8600'`). Elle n'écoute que sur le poste local. Elle fonctionne **sans Internet** : polices et fond de carte sont dans le dépôt. Les données sont mises en cache pendant 60 s. La page relit la base chaque minute tant que son onglet est visible ; le bouton **Actualiser** la relit immédiatement, et l'heure du dernier chargement est affichée en heure de Tunis, en bas de page.
 
+## Mode direct
+
+[`direct.ps1`](../simulateur/README.md) ouvre le même tableau de bord sur une base à part où des capteurs et des véhicules **simulés** écrivent en temps réel. `app.py` écoute PostgreSQL (`LISTEN`) et transmet chaque écriture à la page (`/api/flux`, Server-Sent Events) ; les vues sont relues au plus toutes les 4 s. La carte montre chaque relevé à son arrivée et les véhicules en mouvement (un clic en suit un), et le bloc « De la rue à l'écran » suit une donnée du capteur à la page. Le bouton **Suspendre le direct** fige tout.
+
+Sur une base sans schéma `direct`, rien de cela n'apparaît et la page se comporte comme décrit ci-dessus.
+
 ## Fraîcheur des données
 
 Les données de démonstration de `sql/03_data.sql` sont **datées au moment du chargement** (relevés PM2.5 sur les heures qui précèdent `now()`), alors que les vues ne retiennent que les mesures des dernières 24 h. Une base chargée la veille n'a donc presque plus de relevés récents. L'application ne comble pas ce vide. Elle affiche les états vides tels quels :
@@ -151,7 +157,7 @@ Les tests qui ont besoin de la base sont ignorés, avec le motif, si elle est in
 ## Fichiers
 
 - `db.py` : la connexion, une fonction par source et les messages d'état vide.
-- `app.py` : le serveur (API en lecture seule et fichiers de l'interface).
-- `web/src/` : l'interface. `App.tsx` assemble la page, `blocs/` contient un fichier par thème, `carte/` la carte, `base/` la page « Base de données », `sources.ts` les règles et colonnes du volet « Données et SQL », `styles.css` les couleurs et la mise en page.
+- `app.py` : le serveur (API en lecture seule et fichiers de l'interface). `flux.py` : la diffusion du mode direct.
+- `web/src/` : l'interface. `App.tsx` assemble la page, `blocs/` contient un fichier par thème, `carte/` la carte, `direct/` le mode direct, `base/` la page « Base de données », `sources.ts` les règles et colonnes du volet « Données et SQL », `styles.css` les couleurs et la mise en page.
 - `web/dist/` : l'interface compilée. Ne pas la modifier à la main.
 - `requirements.txt` : les versions épinglées. `.env.example` : le modèle de configuration, sans mot de passe.
