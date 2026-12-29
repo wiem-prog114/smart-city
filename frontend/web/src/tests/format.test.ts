@@ -30,3 +30,9 @@ test("les instants sont affichés à l'heure de Tunis", () => {
 test("mois civil sans décalage de fuseau", () => {
   expect(f.mois("2026-12", "long")).toBe("décembre 2026");
 });
+test("un solde porte toujours son signe, avec un vrai moins", () => {
+  expect(net(f.solde(100))).toBe("+100 TND");
+  expect(net(f.solde(-20))).toBe("−20 TND");
+  expect(net(f.solde(0))).toBe("0 TND");
+  expect(f.solde(null)).toBe("—");
+});

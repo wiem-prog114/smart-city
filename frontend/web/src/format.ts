@@ -19,9 +19,12 @@ export const decimal = (v: Nombre) => nombre(v, 1, 1);
 const avecUnite = (texte: string, unite: string) => (texte === VIDE ? VIDE : `${texte}\u00a0${unite}`);
 
 export const pm25 = (v: Nombre) => avecUnite(decimal(v), "µg/m³");
-export const kgCo2 = (v: Nombre) => avecUnite(nombre(v, 1, 2), "kg");
+export const kgCo2 = (v: Nombre) => avecUnite(nombre(v, 2, 2), "kg");
+export const score = (v: Nombre) => nombre(v, 0, 1);
 /** Montant en TND, au millime près si nécessaire. */
 export const tnd = (v: Nombre) => avecUnite(nombre(v, 0, 3), "TND");
+/** Solde : le signe est toujours visible, avec un vrai signe moins. */
+export const solde = (v: Nombre) => (v != null && v > 0 ? "+" : "") + tnd(v).replace("-", "−");
 /** Taux NULL (zone sans capteur, 0/0) : « — », jamais 0 %. */
 export const taux = (v: Nombre) => avecUnite(nombre(v, 0, 2), "%");
 
@@ -38,6 +41,12 @@ export function dateHeure(iso: string | null, fuseau: string, secondes = false):
     timeStyle: secondes ? "medium" : "short",
   });
 }
+
+export const heure = (iso: string, fuseau: string) =>
+  new Date(iso).toLocaleTimeString("fr-FR", { timeZone: fuseau });
+
+/** Les messages du serveur utilisent l'apostrophe droite. */
+export const typographier = (texte: string) => texte.replaceAll("'", "’");
 
 /** « 2026-12 » → « déc. 2026 ». */
 export function mois(code: string, style: "short" | "long" = "short"): string {

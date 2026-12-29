@@ -72,7 +72,7 @@ test("le filtre s'applique à la carte, au parc et aux capteurs muets, pas aux i
   const filtre = await screen.findByRole("combobox", { name: "Arrondissement" });
 
   fireEvent.change(filtre, { target: { value: "Sousse Nord" } });
-  expect(net(screen.getByRole("heading", { level: 1 }))).toBe("Sousse Nord n'a pas de mesure récente");
+  expect(net(screen.getByRole("heading", { level: 1 }))).toBe("Sousse Nord n’a pas de mesure récente");
   expect(document.querySelectorAll(".parc li")).toHaveLength(1);
   const muets = [...document.querySelectorAll(".muets li")].map(net);
   expect(muets.length).toBeGreaterThan(0);
@@ -80,7 +80,7 @@ test("le filtre s'applique à la carte, au parc et aux capteurs muets, pas aux i
   expect(location.search).toBe("?zone=Sousse+Nord");
 
   fireEvent.change(filtre, { target: { value: "Sousse Médina" } });
-  expect(net(document.querySelector(".legende-carte"))).toContain("4 capteur(s) avec mesure récente dans « Sousse Médina »");
+  expect(net(document.querySelector(".legende-carte"))).toContain("4 capteurs avec mesure récente dans « Sousse Médina »");
   expect(net(bloc(/^Capteurs actifs sans relevé/))).toContain("Aucun capteur actif muet dans « Sousse Médina »");
   expect(net(document.querySelector(".indicateurs"))).toContain("72,5 %");
 });

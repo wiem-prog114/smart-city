@@ -44,7 +44,7 @@ export function Profil({ heures }: { heures: Heure[] }) {
       className="profil"
       tabIndex={0}
       role="group"
-      aria-label={`Profil horaire du PM2.5, maximum à ${pic.heure} h. Flèches gauche et droite pour lire chaque heure.`}
+      aria-label={`Profil horaire du PM2.5, maximum à ${pic.heure} h. Flèches gauche et droite pour lire chaque heure.`}
       onPointerMove={(e) => viser(e.clientX, e.currentTarget.getBoundingClientRect())}
       onPointerDown={(e) => viser(e.clientX, e.currentTarget.getBoundingClientRect())}
       onPointerLeave={() => setActif(null)}
@@ -53,25 +53,26 @@ export function Profil({ heures }: { heures: Heure[] }) {
     >
       {largeur > 0 && (
         <svg width={largeur} height={H} aria-hidden="true">
+          {Array.from({ length: largeur < 520 ? 4 : 8 }, (_, i) => i * (largeur < 520 ? 6 : 3)).map((h) => (
+            <text key={h} className="axe" x={x(h)} y={H - 10} textAnchor="middle">{h} h</text>
+          ))}
+          {suites.map((s, i) => (
+            <polygon
+              key={i}
+              className="etendue"
+              points={[...ligne(s, (h) => h.pm25_p95), ...ligne(s, (h) => h.pm25_min).reverse()].join(" ")}
+            />
+          ))}
           {Array.from({ length: max / 10 + 1 }, (_, i) => i * 10).map((v) => (
             <g key={v}>
               <line className="grille" x1={M.gauche} x2={largeur - M.droite} y1={y(v)} y2={y(v)} />
               <text className="axe" x={M.gauche - 10} y={y(v) + 4} textAnchor="end">{v}</text>
             </g>
           ))}
-          {Array.from({ length: largeur < 520 ? 4 : 8 }, (_, i) => i * (largeur < 520 ? 6 : 3)).map((h) => (
-            <text key={h} className="axe" x={x(h)} y={H - 10} textAnchor="middle">{h} h</text>
-          ))}
-          {suites.map((s, i) => (
-            <g key={i}>
-              <polygon
-                className="etendue"
-                points={[...ligne(s, (h) => h.pm25_p95), ...ligne(s, (h) => h.pm25_min).reverse()].join(" ")}
-              />
-              <polyline className="moyenne" points={ligne(s, (h) => h.pm25_moyen).join(" ")} />
-            </g>
-          ))}
           <line className="oms" x1={M.gauche} x2={largeur - M.droite} y1={y(REPERE_OMS)} y2={y(REPERE_OMS)} />
+          {suites.map((s, i) => (
+            <polyline key={i} className="moyenne" points={ligne(s, (h) => h.pm25_moyen).join(" ")} />
+          ))}
           {!vise && (
             <g>
               <circle className="point" cx={x(pic.heure)} cy={y(pic.pm25_moyen)} r={5} />

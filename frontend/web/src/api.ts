@@ -9,7 +9,7 @@ async function lire(actualiser: boolean): Promise<Tableau> {
     reponse = await fetch(`/api/tableau${actualiser ? "?actualiser=true" : ""}`);
   } catch {
     throw new Error(
-      "Le serveur du tableau de bord ne répond pas. Vérifiez que « python frontend/app.py » tourne encore.",
+      "Le serveur du tableau de bord ne répond pas. Vérifiez que « python frontend/app.py » tourne encore.",
     );
   }
   const corps = await reponse.json().catch(() => null);

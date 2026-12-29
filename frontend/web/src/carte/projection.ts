@@ -20,8 +20,8 @@ export const projeter = (longitude: number, latitude: number): Point => ({
 
 export const ECHELLE_MIN = 0.035;
 export const ECHELLE_MAX = 1.2;
-/** Au-delà, les capteurs d'une même zone sont assez écartés pour être nommés un par un. */
-export const ECHELLE_CAPTEURS = 0.22;
+/** Au-delà, les étiquettes des capteurs d'une même zone tiennent côte à côte. */
+export const ECHELLE_CAPTEURS = 0.6;
 
 const borner = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
@@ -44,9 +44,18 @@ export function cadrer(points: Point[], largeur: number, hauteur: number, marge:
   return limiter({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, k });
 }
 
-/** Trajectoire entre deux vues : l'échelle varie de façon géométrique, le centre suit. */
-export function interpoler(a: Vue, b: Vue, t: number): Vue {
+/**
+ * Trajectoire entre deux vues : l'échelle varie de façon géométrique, le centre suit.
+ * Entre deux points éloignés vus de près, la carte prend du recul puis redescend,
+ * pour que l'on voie le chemin parcouru.
+ */
+export function interpoler(a: Vue, b: Vue, t: number, largeur: number): Vue {
   const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+  const distance = Math.hypot(b.x - a.x, b.y - a.y) * Math.min(a.k, b.k);
+  if (distance > largeur) {
+    const recul = Math.log(distance / largeur) * Math.sin(Math.PI * e);
+    return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, k: a.k * (b.k / a.k) ** e * Math.exp(-recul) };
+  }
   const k = a.k * (b.k / a.k) ** e;
   // À échelle variable, un centre interpolé linéairement ferait un détour.
   const p = Math.abs(b.k - a.k) < 1e-6 ? e : (1 / a.k - 1 / k) / (1 / a.k - 1 / b.k);

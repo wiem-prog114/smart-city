@@ -3,9 +3,11 @@
 Lancement depuis la racine du dépôt : python frontend/app.py
 Puis http://localhost:8501
 
-Il fait deux choses, et n'a aucune requête SQL à lui :
+Il fait trois choses, et n'a aucune requête SQL à lui :
 - GET /api/tableau : les neuf sources de db.py en JSON, avec le texte SQL
   réellement exécuté par db.py et sa durée ;
+- GET /api/sql : le texte des fichiers de sql/, que la page « Base de données »
+  analyse et explique ;
 - le reste : l'interface React compilée (web/dist) et le fond de carte.
 """
 from __future__ import annotations
@@ -47,6 +49,11 @@ SOURCES = {
     "muets": "capteurs_muets",
     "couts": "cout_economie_mois",
 }
+
+# Fichiers expliqués par la page « Base de données ». Lus à chaque demande : la
+# page suit le dépôt, elle n'en garde pas de copie.
+DOSSIER_SQL = RACINE.parent / "sql"
+FICHIERS_SQL = ("01_schema", "02_constraints", "04_views", "06_indexes", "07_analyses", "tests")
 
 # Windows peut associer .js à text/plain dans le registre : le navigateur
 # refuserait alors les modules de l'interface.
@@ -138,6 +145,12 @@ def tableau(actualiser: bool = False):
         return JSONResponse({"erreur": f"La base répond mais la lecture a échoué : {detail}. "
                              "Les vues du contrat (sql/04_views.sql) sont-elles chargées "
                              "dans cette base ?"}, status_code=500)
+
+
+@app.get("/api/sql")
+def fichiers_sql():
+    return JSONResponse({nom: (DOSSIER_SQL / f"{nom}.sql").read_text(encoding="utf-8")
+                         for nom in FICHIERS_SQL}, headers={"Cache-Control": "no-store"})
 
 
 app.mount("/carte", StaticFiles(directory=RACINE / "web" / "public" / "carte"))

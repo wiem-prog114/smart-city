@@ -26,11 +26,12 @@ export function Muets({ lignes, fuseau }: { lignes: Muet[]; fuseau: string }) {
     <ul className="muets">
       {lignes.map((c) => (
         <li key={c.uuid_capteur}>
-          <span className="nom">Capteur {numeroCapteur(c.uuid_capteur)}, {c.type}</span>
-          <span className="valeur">{silence(c.silence)}</span>
-          <span className="note">
-            {c.arrondissement}
-            {c.dernier_releve && `, dernier relevé le ${dateHeure(c.dernier_releve, fuseau)}`}
+          <span className="nom">Capteur {numeroCapteur(c.uuid_capteur)}</span>
+          <span className="note">{c.type}</span>
+          <span className="note">{c.arrondissement}</span>
+          <span className="valeur">
+            {silence(c.silence)}
+            {c.dernier_releve && <span className="note">depuis le {dateHeure(c.dernier_releve, fuseau)}</span>}
           </span>
         </li>
       ))}

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { decimal, numeroCapteur, pm25 } from "../format";
+import { decimal, numeroCapteur, pluriel, pm25 } from "../format";
 import type { Mesure, Zone } from "../types";
 import { cadrer, ECHELLE_CAPTEURS, interpoler, limiter, projeter, type Point, type Vue } from "./projection";
-import { dessinerFond, dessinerGrains, dessinerRues, type Fond, preparer, semer, type Traces } from "./rendu";
+import { dessinerChaleur, dessinerFond, dessinerGrains, dessinerRues, type Fond, preparer, semer, type Traces } from "./rendu";
 
 /** Coins de la vue d'ensemble : la mer rejoint le panneau sur grand écran, les zones remplissent un petit. */
 const VILLE_LARGE: Point[] = [{ x: -6000, y: -5200 }, { x: 4400, y: 5500 }];
@@ -18,9 +18,11 @@ interface Props {
   choix: string | null;
   choisir: (zone: string | null) => void;
   theme: string;
+  survol: string | null;
+  survoler: (zone: string | null) => void;
 }
 
-export function Carte({ mesures, zones, choix, choisir, theme }: Props) {
+export function Carte({ mesures, zones, choix, choisir, theme, survol, survoler }: Props) {
   const cadre = useRef<HTMLDivElement>(null);
   const toileFond = useRef<HTMLCanvasElement>(null);
   const toileRues = useRef<HTMLCanvasElement>(null);
@@ -32,14 +34,14 @@ export function Carte({ mesures, zones, choix, choisir, theme }: Props) {
   const [taille, setTaille] = useState({ l: 0, h: 0 });
   const [vue, setVue] = useState<Vue | null>(null);
   const [enVol, setEnVol] = useState(false);
+  const [thermique, setThermique] = useState(false);
   const [fond, setFond] = useState<"attente" | "pret" | "absent">("attente");
-  const [source, setSource] = useState("");
 
   const capteurs = useMemo(
     () => mesures.map((m) => ({ ...m, ...projeter(m.longitude, m.latitude) })),
     [mesures],
   );
-  const nuages = useMemo(() => capteurs.map((c) => semer(c.uuid_capteur, c, c.pm25_moyen)), [capteurs]);
+  const nuages = useMemo(() => capteurs.map((c) => semer(c.uuid_capteur, c.arrondissement, c, c.pm25_moyen)), [capteurs]);
   const visibles = choix ? capteurs.filter((c) => c.arrondissement === choix) : capteurs;
 
   useEffect(() => {
@@ -49,7 +51,6 @@ export function Carte({ mesures, zones, choix, choisir, theme }: Props) {
       .then((f: Fond) => {
         if (!actif) return;
         traces.current = preparer(f);
-        setSource(f.source);
         setFond("pret");
       })
       .catch(() => actif && setFond("absent"));
@@ -84,7 +85,7 @@ export function Carte({ mesures, zones, choix, choisir, theme }: Props) {
       const t0 = performance.now();
       const image = (t: number) => {
         const p = Math.min(1, (t - t0) / duree);
-        poser(interpoler(depart, cible, p));
+        poser(interpoler(depart, cible, p, cadre.current!.clientWidth));
         if (p < 1) vol.current = requestAnimationFrame(image);
         else setEnVol(false);
       };
@@ -120,8 +121,10 @@ export function Carte({ mesures, zones, choix, choisir, theme }: Props) {
 
   // Grains : une boucle à 30 images/s, arrêtée hors de l'écran.
   const debut = useRef<number | null>(null);
+  const zoneSurvolee = useRef(survol);
+  zoneSurvolee.current = survol;
   useEffect(() => {
-    if (!taille.l) return;
+    if (!taille.l || thermique) return;
     const fixe = mouvementReduit();
     let image = 0;
     let dernier = 0;
@@ -131,7 +134,7 @@ export function Carte({ mesures, zones, choix, choisir, theme }: Props) {
         dernier = t;
         debut.current ??= t;
         const arrivee = fixe ? 1 : Math.min(1, (t - debut.current) / DUREE_ARRIVEE);
-        dessinerGrains(toileGrains.current!, taille.l, taille.h, vueCourante.current, nuages, fixe ? 0 : t / 1000, arrivee);
+        dessinerGrains(toileGrains.current!, taille.l, taille.h, vueCourante.current, nuages, fixe ? 0 : t / 1000, arrivee, zoneSurvolee.current);
       }
       image = requestAnimationFrame(boucle);
     };
@@ -142,12 +145,49 @@ export function Carte({ mesures, zones, choix, choisir, theme }: Props) {
       cancelAnimationFrame(image);
       observateur.disconnect();
     };
-  }, [nuages, taille, theme]);
+  }, [nuages, taille, theme, thermique]);
+  useEffect(() => {
+    if (thermique && vue) dessinerChaleur(toileGrains.current!, taille.l, taille.h, vue, nuages);
+  }, [thermique, vue, taille, nuages, theme]);
 
-  const zoomer = (facteur: number) => {
-    const v = vueCourante.current;
-    if (v) volerVers(limiter({ ...v, k: v.k * facteur }), 350);
-  };
+  /** Change d'échelle en gardant fixe le point visé (le centre par défaut). */
+  const zoomer = useCallback(
+    (facteur: number, clientX?: number, clientY?: number, duree = 350) => {
+      const v = vueCourante.current;
+      if (!v) return;
+      const r = cadre.current!.getBoundingClientRect();
+      const dx = clientX == null ? 0 : clientX - r.left - r.width / 2;
+      const dy = clientY == null ? 0 : clientY - r.top - r.height / 2;
+      const k = limiter({ ...v, k: v.k * facteur }).k;
+      const cibleZoom = limiter({ x: v.x + dx / v.k - dx / k, y: v.y + dy / v.k - dy / k, k });
+      if (duree) volerVers(cibleZoom, duree);
+      else {
+        cancelAnimationFrame(vol.current);
+        poser(cibleZoom);
+      }
+    },
+    [poser, volerVers],
+  );
+
+  // Molette avec Ctrl (ou pincement du pavé tactile) ; seule, elle fait défiler la page.
+  // Écouteur natif : React déclare « wheel » passif, donc sans preventDefault.
+  useEffect(() => {
+    const c = cadre.current!;
+    let repos = 0;
+    const molette = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      setEnVol(true);
+      zoomer(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006), e.clientX, e.clientY, 0);
+      clearTimeout(repos);
+      repos = window.setTimeout(() => setEnVol(false), 160);
+    };
+    c.addEventListener("wheel", molette, { passive: false });
+    return () => {
+      c.removeEventListener("wheel", molette);
+      clearTimeout(repos);
+    };
+  }, [zoomer]);
 
   // Déplacement à la souris ; au doigt, la page garde son défilement.
   const prise = useRef<{ x: number; y: number; vue: Vue } | null>(null);
@@ -186,6 +226,7 @@ export function Carte({ mesures, zones, choix, choisir, theme }: Props) {
         onPointerMove={deplacer}
         onPointerUp={lacher}
         onPointerCancel={lacher}
+        onDoubleClick={(e) => zoomer(2, e.clientX, e.clientY)}
       />
       {vue && !detail &&
         zones.map((z) => {
@@ -201,6 +242,8 @@ export function Carte({ mesures, zones, choix, choisir, theme }: Props) {
               className={centre.x > -1000 ? "repere-zone a-droite" : "repere-zone"}
               style={ecran(centre)}
               onClick={() => choisir(z.arrondissement)}
+              onPointerEnter={() => survoler(z.arrondissement)}
+              onPointerLeave={() => survoler(null)}
               aria-label={`${z.arrondissement}, ${pm25(z.pm25_moyen)}. Voir ses capteurs.`}
             >
               <span>
@@ -222,6 +265,10 @@ export function Carte({ mesures, zones, choix, choisir, theme }: Props) {
       <div className="outils-carte">
         <button onClick={() => zoomer(1.7)} aria-label="Rapprocher la carte">+</button>
         <button onClick={() => zoomer(1 / 1.7)} aria-label="Éloigner la carte">−</button>
+        <div className="bascule" role="group" aria-label="Représentation de la pollution">
+          <button aria-pressed={!thermique} onClick={() => setThermique(false)}>Grains</button>
+          <button aria-pressed={thermique} onClick={() => setThermique(true)}>Thermique</button>
+        </div>
         {(choix || detail) && (
           <button className="ville" onClick={() => (choix ? choisir(null) : cible && volerVers(cible))}>
             Toute la ville
@@ -231,11 +278,26 @@ export function Carte({ mesures, zones, choix, choisir, theme }: Props) {
       <p className="legende-carte">
         {visibles.length > 0 && (
           <span>
-            {visibles.length} capteur(s) avec mesure récente
-            {choix && ` dans « ${choix} »`}. Un grain vaut 0,1 µg/m³ ; son étalement autour du capteur est illustratif.
+            {pluriel(visibles.length, "capteur")} avec mesure récente
+            {choix && ` dans « ${choix} »`}.{" "}
+            {thermique
+              ? "La couleur donne la moyenne des capteurs proches ; loin d’eux, rien n’est colorié."
+              : "Un grain vaut 0,1 µg/m³, son étalement est illustratif."}
           </span>
         )}
-        <small>{fond === "absent" ? "Fond de carte indisponible." : source}</small>
+        <small>
+          {fond === "absent" ? (
+            "Fond de carte indisponible."
+          ) : (
+            <>
+              ©{" "}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                les contributeurs d’OpenStreetMap
+              </a>{" "}
+              (ODbL), via Overture Maps
+            </>
+          )}
+        </small>
       </p>
     </div>
   );

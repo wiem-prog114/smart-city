@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Carte } from "../carte/Carte";
 import { niveauPm } from "../carte/rendu";
-import { decimal, pm25, REPERE_OMS } from "../format";
+import { decimal, pm25, REPERE_OMS, typographier } from "../format";
 import type { Tableau } from "../types";
 import { BoutonPreuves, type Prouver, Vide } from "./Bloc";
 
@@ -12,7 +13,7 @@ interface Props {
   theme: string;
 }
 
-/** « soit 2,2 fois le repère », « sous le repère »… */
+/** « soit 2,2 fois le repère », « sous le repère »… */
 function face(valeur: number) {
   const rapport = valeur / REPERE_OMS;
   if (rapport < 0.95) return `sous le repère OMS de ${REPERE_OMS}\u00a0µg/m³`;
@@ -21,6 +22,7 @@ function face(valeur: number) {
 }
 
 export function Air({ d, choix, choisir, prouver, theme }: Props) {
+  const [survol, survoler] = useState<string | null>(null);
   const zones = d.sources.zones.lignes;
   const mesures = d.sources.carte.lignes;
   const pire = zones[0];
@@ -31,35 +33,38 @@ export function Air({ d, choix, choisir, prouver, theme }: Props) {
   const echelle = Math.max(REPERE_OMS * 1.3, pire?.pm25_moyen ?? 0);
 
   let titre: string;
-  if (!pire) titre = "L'air de Sousse n'a pas été mesuré depuis 24 h";
-  else if (!zone) titre = `${choix} n'a pas de mesure récente`;
+  if (!pire) titre = "L’air de Sousse n’a pas été mesuré depuis 24 h";
+  else if (!zone) titre = `${choix} n’a pas de mesure récente`;
   else if (choix) titre = `${choix} respire ${pm25(zone.pm25_moyen)}`;
-  else titre = `${pire.arrondissement} respire l'air le plus chargé`;
+  else titre = `${pire.arrondissement} respire l’air le plus chargé`;
 
   return (
     <section id="air" className="air">
-      <Carte mesures={mesures} zones={zones} choix={choix} choisir={choisir} theme={theme} />
+      <Carte {...{ mesures, zones, choix, choisir, theme, survol, survoler }} />
       <div className="large">
         <h1>{titre.replace("Sousse ", "Sousse\u00a0")}</h1>
         {zone && (
           <p className="constat">
-            {choix ? "C'est sa moyenne de PM2.5 sur 24 h" : `${pm25(zone.pm25_moyen)} de PM2.5 en moyenne sur 24 h`},{" "}
+            {choix ? "C’est sa moyenne de PM2.5 sur 24 h" : `${pm25(zone.pm25_moyen)} de PM2.5 en moyenne sur 24 h`},{" "}
             {face(zone.pm25_moyen)}.
           </p>
         )}
         {pire && !zone && (
-          <p className="constat">Aucun relevé de PM2.5 dans les dernières 24 h : il n'apparaît donc pas sur la carte.</p>
+          <p className="constat">Aucun relevé de PM2.5 dans les dernières 24 h : il n’apparaît donc pas sur la carte.</p>
         )}
 
         <h2>Zones les plus polluées (24 h)</h2>
         {zones.length === 0 ? (
-          <Vide>{d.messages.sans_pm25}</Vide>
+          <Vide>{typographier(d.messages.sans_pm25)}</Vide>
         ) : (
           <>
             <ol className="zones" style={{ "--oms": `${(100 * REPERE_OMS) / echelle}%` } as React.CSSProperties}>
+              <li className="repere-oms" aria-hidden="true"><span>OMS {REPERE_OMS}</span></li>
               {zones.map((z) => (
                 <li key={z.arrondissement}>
                   <button
+                    onPointerEnter={() => survoler(z.arrondissement)}
+                    onPointerLeave={() => survoler(null)}
                     aria-pressed={choix === z.arrondissement}
                     onClick={() => choisir(choix === z.arrondissement ? null : z.arrondissement)}
                   >
@@ -79,8 +84,7 @@ export function Air({ d, choix, choisir, prouver, theme }: Props) {
               ))}
             </ol>
             <p className="note">
-              En µg/m³. Le trait marque le repère journalier de l'OMS (2021), {REPERE_OMS} µg/m³ ; ce n'est pas un seuil
-              réglementaire.
+              En µg/m³. Le trait marque le repère journalier de l’OMS (2021), pas un seuil réglementaire.
               {sansMesure.length > 0 &&
                 ` Sans mesure sur 24 h, donc absents : ${sansMesure.map((a) => a.arrondissement).join(", ")}.`}
             </p>

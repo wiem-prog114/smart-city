@@ -72,6 +72,7 @@ export function dessinerRues(canvas: HTMLCanvasElement, l: number, h: number, vu
 export const GRAINS_PAR_MICROGRAMME = 10;
 
 export interface Nuage extends Point {
+  zone: string;
   valeur: number;
   /** Par grain : angle, distance (écarts-types), phase, vitesse, taille. */
   grains: Float32Array;
@@ -89,7 +90,7 @@ function aleatoire(graine: string) {
   };
 }
 
-export function semer(id: string, position: Point, valeur: number): Nuage {
+export function semer(id: string, zone: string, position: Point, valeur: number): Nuage {
   const tirer = aleatoire(id);
   const n = Math.round(valeur * GRAINS_PAR_MICROGRAMME);
   const grains = new Float32Array(n * 5);
@@ -100,7 +101,7 @@ export function semer(id: string, position: Point, valeur: number): Nuage {
     grains[i * 5 + 3] = 0.25 + tirer() * 0.5;
     grains[i * 5 + 4] = 1.3 + tirer() * 1.1;
   }
-  return { ...position, valeur, grains };
+  return { x: position.x, y: position.y, zone, valeur, grains };
 }
 
 /** Position d'une teneur sur la rampe --pm-0 … --pm-3 (0 à 45 µg/m³). */
@@ -114,6 +115,8 @@ export function dessinerGrains(
   nuages: Nuage[],
   secondes: number,
   arrivee: number,
+  /** Zone survolée : les autres nuages s'effacent. */
+  survol: string | null,
 ) {
   const ctx = ouvrir(canvas, l, h);
   const ecart = Math.min(46, Math.max(24, l * 0.034));
@@ -124,7 +127,7 @@ export function dessinerGrains(
     const y0 = h / 2 + (n.y - vue.y) * vue.k;
     if (x0 < -300 || x0 > l + 300 || y0 < -300 || y0 > h + 300) continue;
     ctx.fillStyle = couleur(`--pm-${niveauPm(n.valeur)}`);
-    ctx.globalAlpha = 0.8 * Math.min(1, arrivee * 3);
+    ctx.globalAlpha = (survol && survol !== n.zone ? 0.18 : 0.8) * Math.min(1, arrivee * 3);
     const g = n.grains;
     for (let i = 0; i < g.length; i += 5) {
       const r = g[i + 1]! * ecart * (1 + reste * 3);
@@ -135,4 +138,67 @@ export function dessinerGrains(
     }
   }
   ctx.globalAlpha = 1;
+}
+
+// --- Carte thermique ---------------------------------------------------------------
+
+/** Rampe garance de 0 à 45 µg/m³, lue dans les jetons du thème. */
+function rampe(): Uint8ClampedArray {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 1;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  const g = ctx.createLinearGradient(0, 0, 256, 0);
+  [0, 1, 2, 3].forEach((i) => g.addColorStop(i / 3, couleur(`--pm-${i}`)));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 1);
+  return ctx.getImageData(0, 0, 256, 1).data;
+}
+
+/**
+ * Chaque point prend la moyenne des capteurs voisins, pondérée par la distance ; sa
+ * couleur donne la valeur et son opacité la proximité d'un capteur. Loin de tout
+ * capteur, rien n'est colorié : la carte n'invente pas de mesure.
+ */
+export function dessinerChaleur(canvas: HTMLCanvasElement, l: number, h: number, vue: Vue, nuages: Nuage[]) {
+  const PAS = 5;
+  const w = Math.ceil(l / PAS);
+  const m = Math.ceil(h / PAS);
+  const portee = Math.min(80, Math.max(48, l * 0.06)) / PAS;
+  const points = nuages.map((n) => ({
+    x: (l / 2 + (n.x - vue.x) * vue.k) / PAS,
+    y: (h / 2 + (n.y - vue.y) * vue.k) / PAS,
+    v: n.valeur,
+  }));
+  const teintes = rampe();
+  const petit = document.createElement("canvas");
+  petit.width = w;
+  petit.height = m;
+  const ctxPetit = petit.getContext("2d")!;
+  const image = ctxPetit.createImageData(w, m);
+  for (let y = 0; y < m; y++) {
+    for (let x = 0; x < w; x++) {
+      let poids = 0;
+      let somme = 0;
+      for (const p of points) {
+        const d = ((x - p.x) ** 2 + (y - p.y) ** 2) / (portee * portee);
+        if (d > 6) continue;
+        const g = Math.exp(-d * 1.6);
+        poids += g;
+        somme += g * p.v;
+      }
+      if (poids < 0.01) continue;
+      const t = Math.min(255, Math.round((somme / poids / 45) * 255)) * 4;
+      const i = (y * w + x) * 4;
+      image.data[i] = teintes[t]!;
+      image.data[i + 1] = teintes[t + 1]!;
+      image.data[i + 2] = teintes[t + 2]!;
+      // Plus on est près des capteurs, plus la teinte est dense.
+      image.data[i + 3] = 235 * (1 - Math.exp(-0.75 * poids));
+    }
+  }
+  ctxPetit.putImageData(image, 0, 0);
+  const ctx = ouvrir(canvas, l, h);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(petit, 0, 0, w * PAS, m * PAS);
 }

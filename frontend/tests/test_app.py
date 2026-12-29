@@ -94,6 +94,13 @@ def test_interface_compilee_servie(client):
     assert set(client.get("/carte/sousse.json").json()) == {"source", "origine", "couches"}
 
 
+def test_fichiers_sql_du_depot(client):
+    textes = lire(client, "/api/sql")
+    assert list(textes) == list(serveur.FICHIERS_SQL)
+    assert "CREATE TABLE capteur" in textes["01_schema"]
+    assert "attendre_rejet" in textes["tests"]
+
+
 # --- Avec la base ----------------------------------------------------------
 
 @pytest.fixture(scope="module")
