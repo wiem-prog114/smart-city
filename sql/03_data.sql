@@ -98,7 +98,8 @@ INSERT INTO intervention VALUES
      'corrective',40,95,0.3,NULL,'acceptée',now()-interval '4 hours'),
     (4,'00000000-0000-4000-8000-000000000004','T01',date_trunc('month',now())-interval '1 day',
      'prédictive',50,100,1.2,350,'refusée',date_trunc('month',now()));
-INSERT INTO effectue VALUES (1,'T01'),(1,'T02'),(2,'T01'),(3,'T02'),(4,'T03');
+-- Équipes disjointes : le 1er du mois, ces fiches peuvent se chevaucher.
+INSERT INTO effectue VALUES (1,'T01'),(1,'T02'),(2,'T06'),(3,'T04'),(4,'T03');
 
 -- Six opérations par mois civil antérieur, sur cinq mois, plus les fiches
 -- ci-dessus. Une estimation n'est présente que pour les prédictives.
@@ -182,7 +183,7 @@ WITH lieux(n,lieu,lat,lon) AS (VALUES
     (6,'Riadh',35.7958,10.5960), (7,'Zone industrielle',35.7900,10.6550), (8,'Médina',35.8251,10.6372),
     (9,'Sahloul',35.8360,10.5950), (10,'Aéroport de Monastir',35.7580,10.7550)
 ), gain(type,kg_km) AS (VALUES
-    ('Navette autonome',0.16), ('Utilitaire autonome',0.12), ('Bus municipal',0.36)
+    ('Navette autonome',0.17), ('Utilitaire autonome',0.09), ('Bus municipal',0.32)
 ), courses AS (
     SELECT i, (ARRAY['241 TU 3100','241 TU 3101','242 TU 1520','243 TU 0877'])[1+i%4] AS plaque,
            now()-i*interval '3 hours'-((11*i)%60)*interval '1 minute' AS depart,
