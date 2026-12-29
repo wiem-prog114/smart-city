@@ -1,0 +1,592 @@
+{
+ "base": "smart_city_demo",
+ "fuseau": "Africa/Tunis",
+ "charge_le": "2026-12-29T00:59:09+01:00",
+ "taux_global": 72.5,
+ "messages": {
+  "sans_pm25": "Aucune mesure PM2.5 dans les dernières 24 h. Les données de démonstration sont datées au chargement : rechargez la base (voir frontend/README.md) ou lancez l'ETL.",
+  "sans_pm25_7j": "Aucune mesure PM2.5 sur les 7 derniers jours. Les données de démonstration sont datées au chargement : rechargez la base (voir frontend/README.md) ou lancez l'ETL."
+ },
+ "sources": {
+  "carte": {
+   "lignes": [
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000021",
+     "latitude": 35.8259,
+     "longitude": 10.6061,
+     "arrondissement": "Sousse Jawhara",
+     "pm25_moyen": 23.05
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000022",
+     "latitude": 35.8259,
+     "longitude": 10.6079,
+     "arrondissement": "Sousse Jawhara",
+     "pm25_moyen": 25.885416666666668
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000023",
+     "latitude": 35.8266,
+     "longitude": 10.6063,
+     "arrondissement": "Sousse Jawhara",
+     "pm25_moyen": 27.936458333333334
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000024",
+     "latitude": 35.8266,
+     "longitude": 10.6081,
+     "arrondissement": "Sousse Jawhara",
+     "pm25_moyen": 27.446875
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000001",
+     "latitude": 35.8237,
+     "longitude": 10.6363,
+     "arrondissement": "Sousse Médina",
+     "pm25_moyen": 32.473958333333336
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000002",
+     "latitude": 35.8237,
+     "longitude": 10.6381,
+     "arrondissement": "Sousse Médina",
+     "pm25_moyen": 32.53958333333333
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000003",
+     "latitude": 35.8244,
+     "longitude": 10.6365,
+     "arrondissement": "Sousse Médina",
+     "pm25_moyen": 33.64895833333333
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000004",
+     "latitude": 35.8244,
+     "longitude": 10.6383,
+     "arrondissement": "Sousse Médina",
+     "pm25_moyen": 35.41041666666667
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000011",
+     "latitude": 35.7944,
+     "longitude": 10.5951,
+     "arrondissement": "Sousse Riadh",
+     "pm25_moyen": 16.596875
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000012",
+     "latitude": 35.7944,
+     "longitude": 10.5969,
+     "arrondissement": "Sousse Riadh",
+     "pm25_moyen": 18.644791666666666
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000013",
+     "latitude": 35.7951,
+     "longitude": 10.5953,
+     "arrondissement": "Sousse Riadh",
+     "pm25_moyen": 20.128125
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000014",
+     "latitude": 35.7951,
+     "longitude": 10.5971,
+     "arrondissement": "Sousse Riadh",
+     "pm25_moyen": 23.111458333333335
+    }
+   ],
+   "sql": "SELECT uuid_capteur, latitude, longitude, arrondissement, pm25_moyen FROM v_carte_pollution ORDER BY arrondissement, uuid_capteur",
+   "duree_ms": 30.3
+  },
+  "zones": {
+   "lignes": [
+    {
+     "arrondissement": "Sousse Médina",
+     "pm25_moyen": 33.518229166666664
+    },
+    {
+     "arrondissement": "Sousse Jawhara",
+     "pm25_moyen": 26.0796875
+    },
+    {
+     "arrondissement": "Sousse Riadh",
+     "pm25_moyen": 19.6203125
+    }
+   ],
+   "sql": "SELECT arrondissement, pm25_moyen FROM v_zones_polluees ORDER BY pm25_moyen DESC, arrondissement",
+   "duree_ms": 4.3
+  },
+  "dispo": {
+   "lignes": [
+    {
+     "arrondissement": "Sousse Jawhara",
+     "actifs": 8,
+     "total": 10,
+     "taux_pct": 80.0
+    },
+    {
+     "arrondissement": "Sousse Médina",
+     "actifs": 9,
+     "total": 10,
+     "taux_pct": 90.0
+    },
+    {
+     "arrondissement": "Sousse Nord",
+     "actifs": 5,
+     "total": 10,
+     "taux_pct": 50.0
+    },
+    {
+     "arrondissement": "Sousse Riadh",
+     "actifs": 7,
+     "total": 10,
+     "taux_pct": 70.0
+    }
+   ],
+   "sql": "SELECT arrondissement, actifs, total, taux_pct FROM v_disponibilite ORDER BY arrondissement",
+   "duree_ms": 2.2
+  },
+  "predictif": {
+   "lignes": [
+    {
+     "nb_interventions": 2,
+     "economie_tnd": 400.0
+    }
+   ],
+   "sql": "SELECT nb_interventions, economie_tnd FROM v_predictif_mois",
+   "duree_ms": 2.4
+  },
+  "citoyens": {
+   "lignes": [
+    {
+     "id_citoyen": 1,
+     "nom": "Inès Saïdi",
+     "score_engagement": 96.0
+    },
+    {
+     "id_citoyen": 2,
+     "nom": "Yassine Trabelsi",
+     "score_engagement": 92.0
+    },
+    {
+     "id_citoyen": 3,
+     "nom": "Amira Mansour",
+     "score_engagement": 90.0
+    },
+    {
+     "id_citoyen": 4,
+     "nom": "Omar Jlassi",
+     "score_engagement": 88.0
+    },
+    {
+     "id_citoyen": 5,
+     "nom": "Salma Ayari",
+     "score_engagement": 86.0
+    },
+    {
+     "id_citoyen": 6,
+     "nom": "Aziz Ben Salem",
+     "score_engagement": 85.0
+    },
+    {
+     "id_citoyen": 7,
+     "nom": "Nour Hamdi",
+     "score_engagement": 82.0
+    },
+    {
+     "id_citoyen": 8,
+     "nom": "Hatem Chérif",
+     "score_engagement": 79.0
+    },
+    {
+     "id_citoyen": 9,
+     "nom": "Meriem Dridi",
+     "score_engagement": 76.0
+    },
+    {
+     "id_citoyen": 10,
+     "nom": "Ala Rekik",
+     "score_engagement": 74.0
+    }
+   ],
+   "sql": "SELECT id_citoyen, nom, score_engagement FROM v_citoyens_engages ORDER BY score_engagement DESC, id_citoyen",
+   "duree_ms": 2.3
+  },
+  "trajets": {
+   "lignes": [
+    {
+     "id_trajet": 46,
+     "plaque": "242 TU 1520",
+     "origine": "Médina",
+     "destination": "Riadh",
+     "economie_co2_kg": 6.5
+    },
+    {
+     "id_trajet": 23,
+     "plaque": "243 TU 0877",
+     "origine": "Sahloul",
+     "destination": "Hôpital Sahloul",
+     "economie_co2_kg": 6.25
+    },
+    {
+     "id_trajet": 39,
+     "plaque": "243 TU 0877",
+     "origine": "Zone industrielle",
+     "destination": "Médina",
+     "economie_co2_kg": 6.15
+    },
+    {
+     "id_trajet": 2,
+     "plaque": "242 TU 1520",
+     "origine": "Riadh",
+     "destination": "Médina",
+     "economie_co2_kg": 6.1
+    },
+    {
+     "id_trajet": 55,
+     "plaque": "243 TU 0877",
+     "origine": "Hôpital Sahloul",
+     "destination": "Sahloul",
+     "economie_co2_kg": 6.05
+    },
+    {
+     "id_trajet": 53,
+     "plaque": "241 TU 3101",
+     "origine": "Sahloul",
+     "destination": "Hôpital Sahloul",
+     "economie_co2_kg": 5.95
+    },
+    {
+     "id_trajet": 16,
+     "plaque": "241 TU 3100",
+     "origine": "Médina",
+     "destination": "Riadh",
+     "economie_co2_kg": 5.9
+    },
+    {
+     "id_trajet": 32,
+     "plaque": "241 TU 3100",
+     "origine": "Riadh",
+     "destination": "Médina",
+     "economie_co2_kg": 5.8
+    },
+    {
+     "id_trajet": 48,
+     "plaque": "241 TU 3100",
+     "origine": "Jawhara",
+     "destination": "Gare de Sousse",
+     "economie_co2_kg": 5.7
+    },
+    {
+     "id_trajet": 11,
+     "plaque": "243 TU 0877",
+     "origine": "Boujaafar",
+     "destination": "Port de Sousse",
+     "economie_co2_kg": 5.65
+    }
+   ],
+   "sql": "SELECT id_trajet, plaque, origine, destination, economie_co2_kg FROM v_trajets_co2 ORDER BY economie_co2_kg DESC, id_trajet",
+   "duree_ms": 2.6
+  },
+  "profil": {
+   "lignes": [
+    {
+     "heure": 0,
+     "nb_releves": 336,
+     "pm25_moyen": 21.89,
+     "pm25_min": 3.6,
+     "pm25_p95": 34.5,
+     "pm25_max": 49.2
+    },
+    {
+     "heure": 1,
+     "nb_releves": 336,
+     "pm25_moyen": 21.85,
+     "pm25_min": 7.0,
+     "pm25_p95": 33.8,
+     "pm25_max": 47.8
+    },
+    {
+     "heure": 2,
+     "nb_releves": 336,
+     "pm25_moyen": 21.96,
+     "pm25_min": 7.7,
+     "pm25_p95": 33.5,
+     "pm25_max": 47.7
+    },
+    {
+     "heure": 3,
+     "nb_releves": 336,
+     "pm25_moyen": 21.46,
+     "pm25_min": 5.3,
+     "pm25_p95": 32.9,
+     "pm25_max": 46.9
+    },
+    {
+     "heure": 4,
+     "nb_releves": 336,
+     "pm25_moyen": 22.02,
+     "pm25_min": 6.6,
+     "pm25_p95": 33.5,
+     "pm25_max": 49.0
+    },
+    {
+     "heure": 5,
+     "nb_releves": 336,
+     "pm25_moyen": 25.13,
+     "pm25_min": 9.5,
+     "pm25_p95": 36.9,
+     "pm25_max": 48.1
+    },
+    {
+     "heure": 6,
+     "nb_releves": 336,
+     "pm25_moyen": 27.19,
+     "pm25_min": 11.1,
+     "pm25_p95": 39.3,
+     "pm25_max": 58.8
+    },
+    {
+     "heure": 7,
+     "nb_releves": 336,
+     "pm25_moyen": 32.21,
+     "pm25_min": 14.8,
+     "pm25_p95": 45.0,
+     "pm25_max": 63.8
+    },
+    {
+     "heure": 8,
+     "nb_releves": 336,
+     "pm25_moyen": 32.91,
+     "pm25_min": 15.8,
+     "pm25_p95": 45.0,
+     "pm25_max": 65.5
+    },
+    {
+     "heure": 9,
+     "nb_releves": 336,
+     "pm25_moyen": 27.8,
+     "pm25_min": 12.3,
+     "pm25_p95": 39.5,
+     "pm25_max": 55.7
+    },
+    {
+     "heure": 10,
+     "nb_releves": 336,
+     "pm25_moyen": 25.03,
+     "pm25_min": 5.9,
+     "pm25_p95": 36.7,
+     "pm25_max": 49.5
+    },
+    {
+     "heure": 11,
+     "nb_releves": 336,
+     "pm25_moyen": 24.26,
+     "pm25_min": 9.2,
+     "pm25_p95": 36.3,
+     "pm25_max": 40.6
+    },
+    {
+     "heure": 12,
+     "nb_releves": 336,
+     "pm25_moyen": 24.16,
+     "pm25_min": 9.2,
+     "pm25_p95": 35.4,
+     "pm25_max": 39.1
+    },
+    {
+     "heure": 13,
+     "nb_releves": 336,
+     "pm25_moyen": 24.51,
+     "pm25_min": 9.8,
+     "pm25_p95": 36.8,
+     "pm25_max": 42.6
+    },
+    {
+     "heure": 14,
+     "nb_releves": 336,
+     "pm25_moyen": 24.26,
+     "pm25_min": 8.9,
+     "pm25_p95": 36.0,
+     "pm25_max": 43.0
+    },
+    {
+     "heure": 15,
+     "nb_releves": 336,
+     "pm25_moyen": 24.6,
+     "pm25_min": 9.8,
+     "pm25_p95": 36.7,
+     "pm25_max": 48.9
+    },
+    {
+     "heure": 16,
+     "nb_releves": 336,
+     "pm25_moyen": 26.34,
+     "pm25_min": 10.8,
+     "pm25_p95": 38.5,
+     "pm25_max": 48.8
+    },
+    {
+     "heure": 17,
+     "nb_releves": 336,
+     "pm25_moyen": 30.53,
+     "pm25_min": 12.4,
+     "pm25_p95": 42.5,
+     "pm25_max": 57.3
+    },
+    {
+     "heure": 18,
+     "nb_releves": 336,
+     "pm25_moyen": 31.35,
+     "pm25_min": 15.2,
+     "pm25_p95": 43.1,
+     "pm25_max": 59.6
+    },
+    {
+     "heure": 19,
+     "nb_releves": 336,
+     "pm25_moyen": 27.99,
+     "pm25_min": 11.0,
+     "pm25_p95": 41.2,
+     "pm25_max": 54.3
+    },
+    {
+     "heure": 20,
+     "nb_releves": 336,
+     "pm25_moyen": 25.35,
+     "pm25_min": 9.9,
+     "pm25_p95": 37.6,
+     "pm25_max": 50.6
+    },
+    {
+     "heure": 21,
+     "nb_releves": 336,
+     "pm25_moyen": 25.08,
+     "pm25_min": 8.8,
+     "pm25_p95": 36.9,
+     "pm25_max": 53.1
+    },
+    {
+     "heure": 22,
+     "nb_releves": 336,
+     "pm25_moyen": 24.74,
+     "pm25_min": 9.0,
+     "pm25_p95": 36.5,
+     "pm25_max": 54.3
+    },
+    {
+     "heure": 23,
+     "nb_releves": 336,
+     "pm25_moyen": 25.0,
+     "pm25_min": 6.6,
+     "pm25_p95": 38.3,
+     "pm25_max": 54.4
+    }
+   ],
+   "sql": "SELECT extract(hour FROM m.instant AT TIME ZONE 'Africa/Tunis')::int AS heure,\n       count(*)                                                    AS nb_releves,\n       round(avg(m.valeur),2)                                      AS pm25_moyen,\n       min(m.valeur)                                               AS pm25_min,\n       round(percentile_cont(0.95) WITHIN GROUP (ORDER BY m.valeur)::numeric,1) AS pm25_p95,\n       max(m.valeur)                                               AS pm25_max\nFROM mesure m\nWHERE m.code_grandeur = 'PM2.5'\n  AND m.instant > now()-interval '7 days' AND m.instant <= now()\nGROUP BY 1\nORDER BY 1",
+   "duree_ms": 15.4
+  },
+  "muets": {
+   "lignes": [
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000031",
+     "arrondissement": "Sousse Nord",
+     "type": "trafic",
+     "dernier_releve": null,
+     "silence": null
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000032",
+     "arrondissement": "Sousse Nord",
+     "type": "énergie",
+     "dernier_releve": null,
+     "silence": null
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000033",
+     "arrondissement": "Sousse Nord",
+     "type": "déchets",
+     "dernier_releve": null,
+     "silence": null
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000034",
+     "arrondissement": "Sousse Nord",
+     "type": "éclairage",
+     "dernier_releve": null,
+     "silence": null
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000035",
+     "arrondissement": "Sousse Nord",
+     "type": "trafic",
+     "dernier_releve": null,
+     "silence": null
+    },
+    {
+     "uuid_capteur": "00000000-0000-4000-8000-000000000025",
+     "arrondissement": "Sousse Jawhara",
+     "type": "trafic",
+     "dernier_releve": "2026-12-26T23:00:00+00:00",
+     "silence": 2939
+    }
+   ],
+   "sql": "SELECT c.uuid_capteur, a.nom AS arrondissement, c.type,\n       d.dernier_releve,\n       date_trunc('minute', now()-d.dernier_releve) AS silence\nFROM capteur c\nJOIN arrondissement a USING (code_arrondissement)\nCROSS JOIN LATERAL (\n    SELECT max(m.instant) FILTER (WHERE m.instant <= now()) AS dernier_releve\n    FROM mesure m WHERE m.uuid_capteur = c.uuid_capteur\n) d\nWHERE c.statut = 'actif'\n  AND (d.dernier_releve IS NULL OR d.dernier_releve <= now()-interval '24 hours')\nORDER BY d.dernier_releve NULLS FIRST, a.nom, c.uuid_capteur",
+   "duree_ms": 6.7
+  },
+  "couts": {
+   "lignes": [
+    {
+     "mois": "2026-07",
+     "nb_predictives": 2,
+     "cout_predictif_tnd": 120.0,
+     "economie_estimee_tnd": 220.0,
+     "solde_tnd": 100.0,
+     "cout_toutes_natures_tnd": 420.0
+    },
+    {
+     "mois": "2026-08",
+     "nb_predictives": 2,
+     "cout_predictif_tnd": 120.0,
+     "economie_estimee_tnd": 220.0,
+     "solde_tnd": 100.0,
+     "cout_toutes_natures_tnd": 420.0
+    },
+    {
+     "mois": "2026-09",
+     "nb_predictives": 2,
+     "cout_predictif_tnd": 120.0,
+     "economie_estimee_tnd": 220.0,
+     "solde_tnd": 100.0,
+     "cout_toutes_natures_tnd": 420.0
+    },
+    {
+     "mois": "2026-10",
+     "nb_predictives": 2,
+     "cout_predictif_tnd": 120.0,
+     "economie_estimee_tnd": 220.0,
+     "solde_tnd": 100.0,
+     "cout_toutes_natures_tnd": 420.0
+    },
+    {
+     "mois": "2026-11",
+     "nb_predictives": 3,
+     "cout_predictif_tnd": 220.0,
+     "economie_estimee_tnd": 570.0,
+     "solde_tnd": 350.0,
+     "cout_toutes_natures_tnd": 520.0
+    },
+    {
+     "mois": "2026-12",
+     "nb_predictives": 2,
+     "cout_predictif_tnd": 140.0,
+     "economie_estimee_tnd": 400.0,
+     "solde_tnd": 260.0,
+     "cout_toutes_natures_tnd": 235.0
+    }
+   ],
+   "sql": "WITH bornes AS (\n    SELECT date_trunc('month', min(date_intervention), 'Africa/Tunis') AS debut,\n           date_trunc('month', now(), 'Africa/Tunis') AS fin\n    FROM intervention WHERE date_intervention <= now()\n), mois AS (\n    SELECT generate_series(debut, fin, interval '1 month', 'Africa/Tunis') AS mois FROM bornes\n)\nSELECT to_char(mo.mois AT TIME ZONE 'Africa/Tunis', 'YYYY-MM')       AS mois,\n       count(*) FILTER (WHERE i.nature='prédictive')                  AS nb_predictives,\n       coalesce(sum(i.cout_tnd) FILTER (WHERE i.nature='prédictive'),0) AS cout_predictif_tnd,\n       coalesce(sum(i.economie_estimee_tnd),0)                        AS economie_estimee_tnd,\n       coalesce(sum(i.economie_estimee_tnd),0)\n         - coalesce(sum(i.cout_tnd) FILTER (WHERE i.nature='prédictive'),0) AS solde_tnd,\n       coalesce(sum(i.cout_tnd),0)                                    AS cout_toutes_natures_tnd\nFROM mois mo\nLEFT JOIN intervention i\n  ON i.date_intervention >= mo.mois\n AND i.date_intervention <  date_add(mo.mois, interval '1 month', 'Africa/Tunis')\n AND i.date_intervention <= now()\nGROUP BY mo.mois\nORDER BY mo.mois",
+   "duree_ms": 5.0
+  }
+ }
+}
