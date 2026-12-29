@@ -1,4 +1,4 @@
--- Extension facultative, après 09. Huit analyses, dans un schéma à part : les
+-- Extension facultative, après 09. Neuf analyses (le point 4 en compte deux), dans un schéma à part : les
 -- six vues du contrat ne bougent pas. Fenêtres bornées à now(), fuseau de Tunis.
 BEGIN;
 CREATE SCHEMA pilotage;
