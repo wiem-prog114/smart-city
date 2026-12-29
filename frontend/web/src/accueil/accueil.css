@@ -1,0 +1,170 @@
+/* Tout est préfixé par .accueil : le tableau de bord partage la même page.
+   Page d'accueil : la couleur de l'écran est la réponse. Le visage et le mot la disent aussi. */
+.accueil { --n: #45616b; --sur-n: #fff; font-size: 1.15rem; line-height: 1.45; min-height: 100vh; }
+.accueil .n0 { --n: #17694a; --sur-n: #fff; }
+.accueil .n1 { --n: #ffd04a; --sur-n: #0b2a35; }
+.accueil .n2 { --n: #a81e55; --sur-n: #fff; }
+.accueil .n3 { --n: #5a0b2e; --sur-n: #fff; }
+.accueil .nx { --n: #0b2a35; --sur-n: #fff; }
+.accueil button { font-size: inherit; }
+.accueil > header { display: flex; align-items: center; justify-content: space-between; padding: 8px clamp(16px, 4vw, 40px); }
+.accueil > header strong { font-size: 1.15rem; font-weight: 720; font-stretch: 118%; }
+.accueil .demo { padding: 8px clamp(16px, 4vw, 40px); font-size: 0.95rem; line-height: 1.35; background: var(--creux); }
+
+.accueil .reponse { padding: 26px clamp(18px, 4vw, 40px) 28px; color: var(--sur-n); background: var(--n); transition: background-color 0.4s; }
+.accueil .reponse h1 { font-size: clamp(min(2.5rem, 14vw), 11vw, 4.4rem); font-weight: 680; line-height: 1; }
+.accueil .reponse h1:focus { outline: 0; }
+.accueil .tete { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.accueil .tete .visage { flex: none; width: clamp(76px, 22vw, 124px); }
+.accueil .reponse .ou { margin-top: 14px; font-size: 1.08rem; }
+.accueil .reponse .conseil { margin-top: 12px; font-size: 1.28rem; line-height: 1.35; font-weight: 560; max-width: 32ch; }
+.accueil .reponse .conseil:empty { display: none; }
+.accueil .reponse .conseil + .conseil { font-size: 1.05rem; font-weight: 400; max-width: 40ch; }
+.accueil .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.accueil .actions button { min-height: 54px; padding: 0 20px; border: 2px solid currentColor; }
+.accueil .ecouter { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 20px; }
+.accueil .actions .ecouter { color: var(--n); background: var(--sur-n); border-color: var(--sur-n); }
+
+.accueil .visage { display: block; width: 44px; aspect-ratio: 1; flex: none; }
+.accueil .visage circle { fill: var(--n); stroke: var(--sur-n); stroke-width: 1.6; }
+.accueil .visage path { fill: none; stroke: var(--sur-n); stroke-width: 2.4; stroke-linecap: round; }
+.accueil .visage .yeux { stroke-width: 3.4; }
+.accueil .visage text { font-size: 17px; font-weight: 700; fill: var(--sur-n); }
+.accueil .tete .visage circle { fill: var(--sur-n); stroke: none; }
+.accueil .tete .visage path { stroke: var(--n); }
+.accueil .tete .visage text { fill: var(--n); }
+.accueil .icone { width: 34px; height: 34px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.accueil .choix { display: grid; gap: 10px; margin-top: 18px; }
+.accueil .gros { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 10px 18px; text-align: start; font-weight: 620; line-height: 1.2; color: var(--encre); background: var(--page); border: 0; }
+.accueil .gros { font-size: 1.2rem; }
+.accueil .gros small { display: block; font-size: 1rem; font-weight: 400; }
+.accueil .situer { color: #0b2a35; background: var(--choix); }
+.accueil .situer .icone { width: 44px; }
+.accueil .reponse > .gros { width: auto; margin-top: 20px; }
+
+.accueil .sur-la-carte { display: flex; flex-direction: column; padding-top: 26px; }
+.accueil .sur-la-carte h2, .accueil .sur-la-carte p { padding: 0 clamp(18px, 4vw, 40px); }
+.accueil h2 { font-size: 1.6rem; }
+.accueil .carte-simple { position: relative; height: clamp(380px, 62svh, 560px); margin-top: 14px; overflow: hidden; background: var(--terre); }
+.accueil .carte-simple canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.accueil .point { position: absolute; z-index: 1; display: grid; justify-items: center; gap: 3px; width: 92px; margin: -28px 0 0 -46px; padding: 0; border: 0; }
+.accueil .point > span { max-width: 124px; padding: 2px 9px; font-size: min(1.02rem, 21px); font-weight: 640; line-height: 1.25; color: var(--encre); background: var(--page); border-radius: 5px; white-space: nowrap; }
+.accueil .point .visage { width: 56px; }
+.accueil .point .visage circle { stroke: var(--page); }
+.accueil .point.n1 .visage circle { stroke: var(--sur-n); }
+.accueil .point[aria-pressed="true"] > span { color: #fff; background: #0b2a35; }
+.accueil .point[aria-pressed="true"] .visage { outline: 4px solid #0b2a35; outline-offset: 1px; border-radius: 50%; }
+[data-theme="nuit"] .accueil .point[aria-pressed="true"] > span { color: #0b2a35; background: #fff; }
+[data-theme="nuit"] .accueil .point[aria-pressed="true"] .visage { outline-color: #fff; }
+.accueil .point.estime .visage circle { stroke: var(--encre); stroke-dasharray: 3.2 2.4; }
+.accueil .point.bus { pointer-events: none; }
+.accueil .point.bus .icone { width: 46px; height: 46px; padding: 8px; color: #fff; background: #0a6fa0; border: 2px solid #fff; border-radius: 10px; }
+.accueil .moi { position: absolute; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: #0a6fa0; border: 4px solid #fff; box-shadow: 0 0 0 2px #0a6fa0; }
+.accueil .credit { position: absolute; right: 0; bottom: 0; padding: 3px 8px; font-size: min(0.8rem, 15px); color: var(--encre); background: var(--page); }
+
+.accueil .questions { padding: 40px clamp(18px, 4vw, 40px) 30px; }
+.accueil .questions h2 { margin-bottom: 14px; }
+.accueil .theme > h3 { padding: 26px 0 10px; font-size: 1.15rem; font-weight: 500; }
+.accueil .theme:first-of-type > h3 { padding-top: 6px; }
+.accueil .question { border-top: 1px solid var(--trait); }
+.accueil .question:last-of-type { border-bottom: 1px solid var(--trait); }
+.accueil .question h4 { margin: 0; font-size: inherit; }
+.accueil .question h4 button { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 74px; padding: 10px 0; font-size: 1.25rem; font-weight: 620; line-height: 1.2; text-align: start; border: 0; border-radius: 0; }
+.accueil .question h4 button > i { width: 13px; height: 13px; flex: none; margin-inline: auto 6px; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(45deg); transition: transform 0.2s; }
+.accueil .question h4 button[aria-expanded="true"] > i { transform: rotate(-135deg) translate(-4px, -4px); }
+.accueil .question > div { display: grid; gap: 14px; padding: 2px 0 28px; }
+.accueil .question > div[hidden] { display: none; }
+.accueil .question .forte { font-size: 1.32rem; line-height: 1.35; font-weight: 600; }
+.accueil .question .choix { margin: 0; }
+.accueil .question .gros { background: var(--creux); }
+.accueil .question .ecouter { justify-self: start; }
+.accueil .maj { margin-top: 18px; }
+
+.accueil .journee { position: relative; display: flex; gap: 4px; height: 190px; }
+.accueil .journee > span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+.accueil .journee i { border-radius: 3px 3px 0 0; background: var(--axe); }
+.accueil .journee .bon i { background: #17694a; }
+.accueil .journee .mauvais i { background: #a81e55; }
+[data-theme="nuit"] .accueil .journee .bon i { background: #35a878; }
+[data-theme="nuit"] .accueil .journee .mauvais i { background: #e0588e; }
+.accueil .journee b { height: 1.5em; font-size: 1rem; white-space: nowrap; }
+
+.accueil > footer { display: grid; gap: 12px; padding: 30px clamp(18px, 4vw, 40px) 46px; background: var(--creux); }
+.accueil > footer h2 { font-size: 1.25rem; }
+.accueil > footer a { display: flex; align-items: center; min-height: 54px; padding: 0 18px; color: var(--encre); background: var(--page); border-radius: 6px; font-weight: 600; }
+
+@media (min-width: 900px) {
+  .accueil .haut { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .accueil .haut .reponse { display: flex; flex-direction: column; justify-content: center; }
+  .accueil .haut .choix { max-width: 460px; width: 100%; }
+  .accueil .haut .carte-simple { flex: 1; min-height: 520px; }
+  .accueil .reponse h1 { font-size: clamp(3rem, 4.8vw, 4.8rem); }
+  .accueil .questions { max-width: 860px; margin: 0 auto; }
+  .accueil > footer { grid-template-columns: auto auto auto 1fr; align-items: center; gap: 20px; }
+}
+
+/* « Pour qui ? » : huit gros boutons, un seul actif. */
+.accueil .pour-qui { padding: 24px clamp(18px, 4vw, 40px); }
+.accueil .pour-qui > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.2rem), 1fr)); gap: 10px; margin: 14px 0; }
+.accueil .pour-qui button { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 6px 12px; text-align: start; line-height: 1.15; font-size: 1.05rem; font-weight: 600; white-space: normal; border: 2px solid var(--trait); }
+.accueil [aria-pressed="true"]:not(.point) { color: #0b2a35; background: var(--choix); border-color: #0b2a35; }
+.accueil .pour-qui p, .accueil .aide { font-size: 1rem; }
+
+.accueil .demander { padding: 32px clamp(18px, 4vw, 40px) 6px; }
+.accueil .demander form { display: flex; gap: 8px; margin-top: 12px; }
+.accueil .demander input { flex: 1; min-width: 0; min-height: 62px; padding: 0 16px; font: inherit; font-size: 1.15rem; color: var(--encre); background: var(--page); border: 2px solid var(--encre); border-radius: 6px; }
+.accueil .demander form button { display: grid; place-items: center; width: 66px; flex: none; color: #0b2a35; background: var(--choix); border: 0; }
+.accueil .dite { display: grid; gap: 12px; margin-top: 16px; padding: 20px; background: var(--creux); border-radius: 6px; }
+.accueil .dite:focus { outline: 0; }
+.accueil .dite h3 { font-size: 1.05rem; font-weight: 500; }
+.accueil .forte { font-size: 1.32rem; line-height: 1.35; font-weight: 600; }
+.accueil .suites { display: flex; flex-wrap: wrap; gap: 10px; }
+.accueil .suites a, .accueil .suites button { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 6px 18px; font-size: 1.1rem; font-weight: 620; line-height: 1.2; text-align: start; white-space: normal; color: var(--encre); background: var(--page); border: 2px solid currentColor; border-radius: 6px; text-decoration: none; }
+
+.accueil .couches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.9rem), 1fr)); gap: 8px; padding: 0 clamp(18px, 4vw, 40px); margin: 12px 0; }
+.accueil .couches button { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 14px; font-weight: 620; border: 2px solid var(--trait); }
+.accueil .sur-la-carte .legende { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px clamp(18px, 4vw, 40px) 0; font-size: 1.05rem; }
+.accueil .legende li { display: flex; align-items: center; gap: 8px; }
+.accueil .legende .visage { width: 30px; }
+.accueil .legende .valeur { width: 26px; height: 26px; border-width: 1px; }
+.accueil .visage.nx { --n: #45616b; }
+.accueil .explique { margin: 14px clamp(18px, 4vw, 40px) 24px; padding: 18px; display: grid; gap: 10px; background: var(--creux); border-radius: 6px; }
+.accueil .sur-la-carte .explique p { padding: 0; }
+.accueil .valeur { display: grid; place-items: center; width: 60px; height: 60px; font-size: min(1.12rem, 21px); font-weight: 720; border: 2px solid var(--page); border-radius: 50%; white-space: nowrap; }
+.accueil .point[aria-pressed="true"] .valeur { outline: 4px solid var(--encre); outline-offset: 1px; }
+.accueil .valeur.rx { color: #fff; background: #45616b; }
+.accueil .valeur.chaleur.r0 { color: #fff; background: #0a6fa0; }
+.accueil .valeur.chaleur.r1 { color: #0b2a35; background: #ffd04a; }
+.accueil .valeur.chaleur.r2 { color: #fff; background: #c2410c; }
+.accueil .valeur.chaleur.r3 { color: #fff; background: #7a1f0a; }
+.accueil .valeur:is(.voitures, .monde).r0 { color: #0b2a35; background: #d9d0f0; }
+.accueil .valeur:is(.voitures, .monde).r1 { color: #fff; background: #7455b8; }
+.accueil .valeur:is(.voitures, .monde).r2 { color: #fff; background: #3f2680; }
+.accueil .valeur.poubelles.r0 { color: #0b2a35; background: #cfe3d0; }
+.accueil .valeur.poubelles.r1 { color: #fff; background: #47744c; }
+.accueil .valeur.poubelles.r2 { color: #fff; background: #1f3d24; }
+/* Au pouce, en bas de l'écran : les trois choses qu'on vient chercher. */
+.accueil .raccourcis { position: fixed; z-index: 5; inset: auto 0 0; display: flex; padding-bottom: env(safe-area-inset-bottom); background: #0b2a35; }
+.accueil .raccourcis a { flex: 1; display: grid; justify-items: center; gap: 1px; padding: 8px 4px 7px; font-size: min(1rem, 5.4vw); font-weight: 600; line-height: 1.2; color: #fff; text-decoration: none; }
+.accueil .raccourcis .icone { width: 27px; height: 27px; }
+.accueil { padding-bottom: 74px; }
+html:has(.raccourcis) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html:has(.raccourcis) { scroll-behavior: auto; } }
+@media (min-width: 900px) {
+  .accueil .raccourcis { display: none; }
+  .accueil { padding-bottom: 0; }
+  .accueil .haut > div { display: flex; flex-direction: column; }
+  .accueil .haut > div .reponse { flex: 1; }
+  .accueil .demander { max-width: 860px; margin: 0 auto; }
+}
+.accueil .tete h1 { flex: 1 1 4.3em; }
+@media (min-width: 600px) {
+  .accueil .pour-qui > div { grid-template-columns: repeat(4, 1fr); }
+  .accueil .couches { grid-template-columns: repeat(3, 1fr); }
+}
+/* Téléphone couché : la barre du bas tient sur une ligne. */
+@media (max-height: 430px) {
+  .accueil .raccourcis a { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .accueil { padding-bottom: 46px; }
+}

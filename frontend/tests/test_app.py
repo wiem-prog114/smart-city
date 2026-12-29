@@ -57,6 +57,7 @@ def test_etats_vides(client, monkeypatch):
     for cle, fonction in serveur.SOURCES.items():
         monkeypatch.setattr(db, fonction, lambda conn, c=colonnes[cle]: pd.DataFrame(columns=c))
     monkeypatch.setattr(db, "pilotage_present", lambda conn: False)
+    monkeypatch.setattr(db, "vie_presente", lambda conn: False)
     monkeypatch.setattr(db, "etat_direct", lambda conn: None)
     monkeypatch.setattr(db, "predictif_mois", lambda conn: pd.DataFrame(
         {"nb_interventions": [0], "economie_tnd": [0.0]}))
@@ -176,7 +177,27 @@ def test_extension_pilotage(base, client):
     mesurees = {z["arrondissement"] for z in d["sources"]["zones"]["lignes"]}
     assert not mesurees & {z["arrondissement"] for z in p["estimation"]}
     assert {v["arrondissement"] for v in p["validation"]} == mesurees
-    assert all(e["pm25_moyen"] > db.SEUIL_EPISODE for e in p["episodes"])
+    # La vue compare la moyenne exacte, puis l'arrondit : 25,04 devient 25,0.
+    assert all(e["pm25_moyen"] >= db.SEUIL_EPISODE for e in p["episodes"])
+
+
+def test_page_des_habitants(base, client):
+    """Ni nom de citoyen, ni SQL ; les questions du quotidien si sql/11 est chargé."""
+    d = lire(client, "/api/citoyen")
+    noms = [c["nom"] for c in lire(client)["sources"]["citoyens"]["lignes"]]
+    texte = client.get("/api/citoyen").text
+    assert noms and not any(n in texte for n in noms)
+    assert "SELECT" not in texte and "vie" not in lire(client)
+    if d["vie"] is None:
+        pytest.skip("extension sql/11 non chargée dans cette base")
+    v = {cle: s["lignes"] for cle, s in d["vie"].items()}
+    assert list(v) == list(serveur.VIE)
+    zones = {q["arrondissement"] for q in v["quartiers"]}
+    assert zones == {a["arrondissement"] for a in d["sources"]["dispo"]["lignes"]}
+    assert all(c["temperature"] <= c["maximum_24h"] for c in v["chaleur"])
+    assert {p["code_grandeur"] for p in v["passages"]} == {"DEBIT", "PIETONS"}
+    assert all(0 <= p["remplissage_pct"] <= 100 for p in v["dechets"])
+    assert all(set(c) == {"intitule", "date_consultation", "participants"} for c in v["consultations"])
 
 
 # --- Mode direct ------------------------------------------------------------------

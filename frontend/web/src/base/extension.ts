@@ -1,12 +1,12 @@
 /**
- * Explications de l'extension (sql/09 et 10), d'après docs/theorie/extension.md.
+ * Explications de l'extension (sql/09, 10 et 11), d'après docs/theorie/extension.md.
  * Affichées seulement si ces fichiers sont dans le dépôt.
  */
 import type { ClePilotage } from "../types";
 
 export interface Ajout {
   titre: string;
-  /** Objets de sql/09 ou 10 dont la définition est montrée. */
+  /** Objets de sql/09, 10 ou 11 dont la définition est montrée. */
   objets: string[];
   technique: string;
   texte: string;
@@ -122,6 +122,58 @@ export const ANALYSES: Ajout[] = [
     objets: ["v_citoyens_assidus"],
     technique: "Division relationnelle",
     texte: "Double NOT EXISTS : aucune consultation du premier où ce citoyen était absent. La vue nomme des citoyens : le rôle du tableau de bord n’y a pas accès.",
+  },
+];
+
+/** sql/11 : les réponses de la page d'accueil, destinée aux habitants. */
+export const VIE: Ajout[] = [
+  {
+    titre: "Où fait-il le plus chaud ?",
+    objets: ["v_chaleur", "temperature"],
+    technique: "Une grandeur de plus, aucune table de plus",
+    texte: "La température est une ligne dans grandeur et une dans compatibilite ; les sondes d’air la relèvent. Le schéma en troisième forme normale s’étend par des lignes, pas par des colonnes. Une zone sans relevé depuis 3 heures n’a pas de ligne : l’accueil dit « pas mesuré ».",
+  },
+  {
+    titre: "Où y a-t-il le plus de voitures, le plus de monde ?",
+    objets: ["v_passages", "pietons"],
+    technique: "Agrégat ordonné : array_agg(… ORDER BY …)",
+    texte: "Une seule vue pour les deux grandeurs. Elle moyenne d’abord par heure, pour qu’un compteur bavard ne pèse pas plus, puis garde l’heure la plus chargée.",
+  },
+  {
+    titre: "Où les poubelles sont-elles pleines ?",
+    objets: ["v_dechets"],
+    technique: "DISTINCT ON",
+    texte: "Le dernier relevé de chaque bac, puis la moyenne du quartier.",
+  },
+  {
+    titre: "Quel quartier utilise le plus d’électricité ?",
+    objets: ["v_electricite"],
+    technique: "Moyenne sur 24 heures",
+    texte: "L’accueil n’affiche pas de kilowatts : il compare les quartiers entre eux, en pourcentage.",
+  },
+  {
+    titre: "Les lampadaires éclairent-ils la nuit ?",
+    objets: ["v_eclairage"],
+    technique: "Filtre sur l’heure de Tunis",
+    texte: "Seuls les relevés de 21 h à 5 h comptent : le jour, le soleil éclaire à la place des lampes.",
+  },
+  {
+    titre: "Quand part le bus, combien de temps dure le trajet ?",
+    objets: ["v_departs", "v_durees"],
+    technique: "La même table, avant et après maintenant",
+    texte: "Un trajet futur est un départ prévu, un trajet passé donne une durée. Les utilitaires, qui ne prennent personne, sont exclus.",
+  },
+  {
+    titre: "Où placer un quartier sur la carte ?",
+    objets: ["v_quartiers"],
+    technique: "Moyenne des coordonnées",
+    texte: "Le milieu de ses capteurs, sans prétendre connaître ses limites.",
+  },
+  {
+    titre: "Combien d’habitants ont participé ?",
+    objets: ["v_consultations"],
+    technique: "Jointure externe et comptage",
+    texte: "Un nombre, jamais un nom. Une consultation sans participant compte zéro.",
   },
 ];
 

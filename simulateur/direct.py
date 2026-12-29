@@ -29,7 +29,7 @@ RACINE = Path(__file__).resolve().parents[1]
 BASE = "smart_city_direct"
 LECTURE = "smartcity_lecture"
 SOCLE = ("01_schema", "02_constraints", "03_data", "04_views", "06_indexes", "08_role_lecture")
-EXTENSION = ("09_regles_avancees", "10_analyses_avancees")
+EXTENSION = ("09_regles_avancees", "10_analyses_avancees", "11_vie_quotidienne")
 
 
 def dire(texte: str) -> None:
@@ -72,7 +72,7 @@ def construire_base() -> None:
                 for f in fichiers:
                     executer(f)
             else:
-                dire("extension sql/09 et 10 absente : les véhicules ne seront pas sur la carte")
+                dire("extension sql/09 à 11 absente : les véhicules ne seront pas sur la carte")
             executer(Path(__file__).parent / "direct.sql")
             cur.execute("VACUUM (ANALYZE)")
     finally:
@@ -84,8 +84,9 @@ def port_libre(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) != 0
 
 
-def lancer_interface(port: int) -> subprocess.Popen:
-    env = {**os.environ, "PGDATABASE": BASE, "PGUSER": LECTURE, "PORT": str(port), "PYTHONUTF8": "1"}
+def lancer_interface(port: int, telephone: bool) -> subprocess.Popen:
+    env = {**os.environ, "PGDATABASE": BASE, "PGUSER": LECTURE, "PORT": str(port), "PYTHONUTF8": "1",
+           **({"HOTE": "0.0.0.0"} if telephone else {})}
     return subprocess.Popen([sys.executable, str(RACINE / "frontend" / "app.py")], env=env)
 
 
@@ -95,6 +96,7 @@ def main() -> int:
     a.add_argument("--port-pg", default=os.environ.get("PGPORT", "5433"), help="port de PostgreSQL (5433)")
     a.add_argument("--admin", default="postgres", help="rôle qui peut créer une base (postgres)")
     a.add_argument("--graine", type=int, help="rejoue le même tirage aléatoire")
+    a.add_argument("--telephone", action="store_true", help="ouvre aussi la page aux téléphones du même Wi-Fi")
     a.add_argument("--sans-navigateur", action="store_true", help="n'ouvre pas la page")
     o = a.parse_args()
     for flux in (sys.stdout, sys.stderr):
@@ -116,7 +118,7 @@ def main() -> int:
         from simulation import Simulation
 
         conn = connecter(BASE)
-        interface = lancer_interface(o.port)
+        interface = lancer_interface(o.port, o.telephone)
         adresse = f"http://localhost:{o.port}"
         for _ in range(100):
             if not port_libre(o.port) or interface.poll() is not None:

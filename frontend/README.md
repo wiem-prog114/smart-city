@@ -9,6 +9,25 @@ sql/*.sql ──────────── app.py ────────�
 
 `db.py` est le seul fichier qui contient des requêtes. Il lit les six vues du [contrat](../docs/contrat_vues.md) et les trois requêtes de [`sql/07_analyses.sql`](../sql/07_analyses.sql), lues directement dans ce fichier, dans une session `default_transaction_read_only`. Si l'extension (`sql/09` et `10`) est chargée, il lit aussi cinq sources du schéma `pilotage` ; sinon, leurs blocs n'apparaissent pas. `app.py` transforme ses résultats en JSON et sert l'interface compilée.
 
+## Les pages
+
+| Adresse | Pour qui |
+|---|---|
+| `/` | Tous les habitants, au téléphone d'abord : l'air de son quartier, « Pour qui ? », une carte à toucher, une question à écrire ou à choisir, la réponse en une phrase, lisible à voix haute. |
+| `/?vue=tableau` | Le tableau de bord complet. |
+| `/?vue=base` | La base de données expliquée. |
+
+La page des habitants (`web/src/accueil/`) lit `/api/citoyen` : ni nom de citoyen, ni SQL. Ses règles :
+- aucun sigle, aucune unité, aucun mot technique (un test le vérifie) ;
+- un quartier sans relevé récent n'est jamais classé ni conseillé : « pas mesuré » ;
+- ce que la base ne mesure pas (pollen, fumée de cigarette, bruit, pluie, mer, parking…) est dit tel quel ;
+- « Pour qui ? » reste dans le téléphone : rien n'est envoyé, ni mis dans l'adresse ;
+- la question écrite est comprise par mots-clés dans la page, sans service extérieur. Les fautes de frappe d'une lettre sont tolérées.
+
+Les couches Chaleur, Voitures, Monde et Poubelles demandent `sql/11_vie_quotidienne.sql` ; sans lui, seule la couche Air reste. Seuils et sources des conseils : [docs/hypotheses.md](../docs/hypotheses.md#page-des-habitants).
+
+**Sur un téléphone du même Wi-Fi** : `$env:HOTE = '0.0.0.0'; python frontend/app.py`. L'adresse à ouvrir s'affiche au démarrage. Windows demande une fois d'autoriser Python sur le réseau privé. Tout appareil de ce Wi-Fi peut alors lire l'application : à éviter sur un réseau public. « Trouver mon quartier » n'apparaît pas dans ce cas, car les navigateurs réservent la position aux adresses sécurisées.
+
 ## Installation
 
 Python 3.12 ou plus récent, sous PowerShell, depuis la racine du dépôt :

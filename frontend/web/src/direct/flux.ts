@@ -78,6 +78,7 @@ export class Flux {
   /** Des écritures ont pu échapper à la page : elle doit relire les vues. */
   surReprise = () => {};
 
+  private lieux = new Map<string, { longitude: number; latitude: number; instant: string }>();
   private traces = new Map<string, Fixe[]>();
   private decalage = Infinity;
   private abonnes = new Set<() => void>();
@@ -158,6 +159,7 @@ export class Flux {
   }
 
   private situer(p: Record<string, any>) {
+    this.lieux.set(p.plaque, { longitude: Number(p.longitude), latitude: Number(p.latitude), instant: p.instant });
     const trace = this.traces.get(p.plaque) ?? [];
     trace.push({ t: Date.parse(p.instant), ...projeter(Number(p.longitude), Number(p.latitude)) });
     while (trace[0]!.t < trace.at(-1)!.t - TRACE_MS) trace.shift();
@@ -177,6 +179,9 @@ export class Flux {
     return [...trace.slice(0, i), { t, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }];
   }
   position = (plaque: string): Point | undefined => this.trace(plaque).at(-1);
+
+  /** Dernière position reçue, en degrés, pour la dire en mots. */
+  lieu = (plaque: string) => this.lieux.get(plaque);
 
   /** Vitesse en km/h sur les six dernières secondes ; à l'arrêt, le bruit du GPS compte pour 0. */
   vitesse(plaque: string): number | null {

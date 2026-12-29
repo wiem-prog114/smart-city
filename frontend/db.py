@@ -187,6 +187,56 @@ def validation_estimation(conn) -> pd.DataFrame:
                        "FROM pilotage.v_validation_estimation ORDER BY erreur, arrondissement")
 
 
+# --- Extension facultative : schéma vie de sql/11_vie_quotidienne.sql ------
+
+def vie_presente(conn) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM pg_namespace WHERE nspname = 'vie' "
+                    "AND has_schema_privilege(oid, 'USAGE')")
+        return bool(cur.fetchone()[0])
+
+
+def quartiers(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT arrondissement, latitude, longitude FROM vie.v_quartiers ORDER BY arrondissement")
+
+
+def chaleur(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT arrondissement, temperature, maximum_24h FROM vie.v_chaleur "
+                       "ORDER BY temperature DESC, arrondissement")
+
+
+def passages(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT arrondissement, code_grandeur, par_heure, heure_pointe FROM vie.v_passages "
+                       "ORDER BY code_grandeur, par_heure DESC, arrondissement")
+
+
+def dechets(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT arrondissement, remplissage_pct, bacs FROM vie.v_dechets "
+                       "ORDER BY remplissage_pct DESC, arrondissement")
+
+
+def electricite(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT arrondissement, puissance FROM vie.v_electricite ORDER BY puissance DESC, arrondissement")
+
+
+def eclairage(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT arrondissement, lux_nuit FROM vie.v_eclairage ORDER BY arrondissement")
+
+
+def consultations(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT intitule, date_consultation::text, participants FROM vie.v_consultations "
+                       "ORDER BY date_consultation DESC LIMIT 3")
+
+
+def departs(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT origine, destination, date_depart, type FROM vie.v_departs ORDER BY date_depart")
+
+
+def durees(conn) -> pd.DataFrame:
+    return _lire(conn, "SELECT origine, destination, trajets, duree_min FROM vie.v_durees "
+                       "ORDER BY origine, duree_min, destination")
+
+
 # --- Mode direct (facultatif) : schéma direct de simulateur/direct.sql ------
 
 def etat_direct(conn) -> dict | None:

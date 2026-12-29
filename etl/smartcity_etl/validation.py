@@ -25,8 +25,8 @@ COLONNES = ("uuid_capteur", "code_grandeur", "instant", "valeur")
 # Grandeur que chaque type de capteur du parc peut produire. Une mesure
 # PM2.5 venant d'un compteur de trafic signale une erreur d'appariement.
 GRANDEURS_PAR_TYPE = {
-    "qualité de l’air": frozenset({"PM2.5"}),
-    "trafic": frozenset({"DEBIT"}),
+    "qualité de l’air": frozenset({"PM2.5", "TEMP"}),
+    "trafic": frozenset({"DEBIT", "PIETONS"}),
     "énergie": frozenset({"PUISS"}),
     "déchets": frozenset({"REMPL"}),
     "éclairage": frozenset({"ECL"}),

@@ -3,7 +3,7 @@
 Le tableau de bord avec des données qui arrivent vraiment, en temps réel. Une commande pour lancer, `Ctrl+C` pour arrêter :
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\direct.ps1      # options : -Port 5433, -PortWeb 8501
+powershell -ExecutionPolicy Bypass -File .\direct.ps1      # options : -Port 5433, -PortWeb 8501, -Telephone
 ```
 
 Mêmes prérequis que [`lancer.ps1`](../README.md#démarrage-rapide) : PostgreSQL démarré, `pgpass.conf` avec `postgres` et `smartcity_lecture`, le venv `frontend\.venv`. Sans PowerShell : `python simulateur/direct.py --port-pg 5433`.
@@ -36,7 +36,7 @@ Réel : le temps (rien n'est accéléré), l'ETL et ses refus, les contraintes e
 
 - Les vues du contrat font la moyenne des **relevés** des 24 h. Un capteur qui émet chaque minute pèse donc plus sur la période récente que les données de démonstration, au pas de 15 min.
 - La base grossit d'environ 9 000 lignes par heure, surtout des positions. Elle est reconstruite à chaque lancement.
-- Sans l'extension (`sql/09` et `10`, PostgreSQL 18), le reste fonctionne mais les véhicules ne sont pas sur la carte.
+- Sans l'extension (`sql/09` à `11`, PostgreSQL 18), le reste fonctionne mais les véhicules ne sont pas sur la carte.
 
 ## Fichiers et tests
 

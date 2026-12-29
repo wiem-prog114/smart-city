@@ -127,6 +127,29 @@ export interface Source<L> {
   duree_ms: number;
 }
 
+/** Réponse de /api/citoyen : la part du tableau utile à l'accueil. */
+export interface Infos {
+  base: string;
+  fuseau: string;
+  charge_le: string;
+  direct?: Tableau["direct"];
+  sources: { [C in "carte" | "zones" | "dispo" | "predictif" | "trajets" | "profil"]: { lignes: Lignes[C][] } };
+  pilotage?: { [C in "vehicules" | "estimation"]: { lignes: LignesPilotage[C][] } } | null;
+  /** Schéma vie de sql/11_vie_quotidienne.sql ; null s'il n'est pas chargé. */
+  vie?: { [C in keyof LignesVie]: { lignes: LignesVie[C][] } } | null;
+}
+export interface LignesVie {
+  quartiers: { arrondissement: string; latitude: number; longitude: number };
+  chaleur: { arrondissement: string; temperature: number; maximum_24h: number };
+  passages: { arrondissement: string; code_grandeur: "DEBIT" | "PIETONS"; par_heure: number; heure_pointe: number };
+  dechets: { arrondissement: string; remplissage_pct: number; bacs: number };
+  electricite: { arrondissement: string; puissance: number };
+  eclairage: { arrondissement: string; lux_nuit: number };
+  consultations: { intitule: string; date_consultation: string; participants: number };
+  durees: { origine: string; destination: string; trajets: number; duree_min: number };
+  departs: { origine: string; destination: string; date_depart: string; type: string };
+}
+
 export interface Tableau {
   base: string;
   fuseau: string;

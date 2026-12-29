@@ -13,14 +13,14 @@ powershell -ExecutionPolicy Bypass -File .\lancer.ps1      # options : -Port 543
 Le script effectue, dans l’ordre :
 1. il reconstruit la base de démo `smart_city_demo` : `sql/01` à `04`, `VACUUM (ANALYZE)`, `06`, puis `08` pour le rôle en lecture seule ;
 2. il lance `sql/tests.sql`, `sql/tests_role.sql` et les tests `pytest` de `etl/` et de `frontend/` ;
-3. il ajoute l’[extension](docs/theorie/extension.md) (`sql/09` et `10`) et lance `sql/tests_extension.sql` ;
+3. il ajoute l’[extension](docs/theorie/extension.md) (`sql/09`, `10` et `11`) et lance `sql/tests_extension.sql` et `sql/tests_vie_quotidienne.sql` ;
 4. il installe deux sondes d’air à Sousse Nord, génère des relevés PM2.5 récents pour elles et les charge par l’ETL ;
 5. il écrit le rapport HTML ;
-6. il ouvre le tableau de bord sur <http://localhost:8501>.
+6. il ouvre l’application sur <http://localhost:8501> : la page des habitants, avec un lien vers le tableau de bord et la page « Base de données ».
 
 Le bilan affiché indique les relevés chargés et rejetés, Sousse Nord sur la carte avant puis après l’ETL, et le chemin du rapport. Le script s’arrête à la première erreur. Il est rejouable : chaque lancement supprime et recrée `smart_city_demo`.
 
-Pour voir les données arriver en temps réel, avec des capteurs et des véhicules **simulés**, sur une base à part supprimée à l’arrêt : `powershell -ExecutionPolicy Bypass -File .\direct.ps1` (voir [simulateur/README.md](simulateur/README.md)).
+Pour voir les données arriver en temps réel, avec des capteurs et des véhicules **simulés**, sur une base à part supprimée à l’arrêt : `powershell -ExecutionPolicy Bypass -File .\direct.ps1` (voir [simulateur/README.md](simulateur/README.md)). Ajouter `-Telephone` pour ouvrir la page sur un téléphone du même Wi-Fi.
 
 Prérequis :
 - **PostgreSQL 18** démarré sur le port 5433 (voir [Serveur de test](#serveur-de-test)) ; `psql` sur le PATH ou dans `C:\Program Files\PostgreSQL\18\bin`.
@@ -116,7 +116,7 @@ schtasks /Create /TN "SmartCity\ETL-rapport" /SC DAILY /ST 07:00 /TR "\"%USERPRO
 - `sql/` : schéma, contraintes, données de démonstration, vues, requêtes, index, analyses et tests PostgreSQL.
 - `etl/` : ETL Python (Q11) qui charge les relevés CSV dans la base de démo `smart_city_demo`, produit le rapport quotidien de qualité de l’air et sa planification, avec un générateur de relevés de démo ; voir [ETL et rapport quotidien](#etl-et-rapport-quotidien-q11).
 - `frontend/` : tableau de bord React et son serveur FastAPI (Q10), en lecture seule (rôle `smartcity_lecture`) sur les six vues, les analyses de `sql/07_analyses.sql` et, si elle est chargée, l’extension ; voir [frontend/README.md](frontend/README.md).
-- [Extension du modèle](docs/theorie/extension.md) : `sql/09_regles_avancees.sql` (règles et historique des statuts), `sql/10_analyses_avancees.sql` (schéma `pilotage`), `sql/tests_extension.sql`, `sql/bench_volume.sql` et `docs/theorie/verifier_normalisation.py`. Elle s’installe après `tests.sql` et `tests_role.sql`, qui supposent la base sans extension.
+- [Extension du modèle](docs/theorie/extension.md) : `sql/09_regles_avancees.sql` (règles et historique des statuts), `sql/10_analyses_avancees.sql` (schéma `pilotage`), `sql/11_vie_quotidienne.sql` (schéma `vie`, pour la page des habitants), `sql/tests_extension.sql`, `sql/bench_volume.sql` et `docs/theorie/verifier_normalisation.py`. Elle s’installe après `tests.sql` et `tests_role.sql`, qui supposent la base sans extension.
 - `simulateur/` et `direct.ps1` : le mode direct, avec des données simulées en temps réel dans une base à part ; voir [simulateur/README.md](simulateur/README.md).
 - `lancer.ps1` : la démo complète en une commande ; voir [Démarrage rapide](#démarrage-rapide).
 

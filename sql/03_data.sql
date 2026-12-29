@@ -31,6 +31,24 @@ LANGUAGE sql IMMUTABLE STRICT AS $$
     FROM p
 $$;
 
+-- Débit de véhicules de démonstration, même principe : niveau propre à la zone,
+-- trois pointes (8 h, 13 h, 18 h), nuit calme, week-end plus léger, bruit stable.
+CREATE FUNCTION demo.debit(zone text, site int, t timestamptz) RETURNS numeric
+LANGUAGE sql IMMUTABLE STRICT AS $$
+    WITH p AS (
+        SELECT extract(hour FROM t AT TIME ZONE 'Africa/Tunis')
+               + extract(minute FROM t AT TIME ZONE 'Africa/Tunis')/60.0 AS h,
+               extract(isodow FROM t AT TIME ZONE 'Africa/Tunis') AS jour,
+               md5('debit:'||site||':'||floor(extract(epoch FROM t)/900)::bigint) AS e
+    )
+    SELECT round((CASE zone WHEN 'JWH' THEN 420 WHEN 'MED' THEN 330 WHEN 'SNO' THEN 240 ELSE 190 END
+           * (0.12 + CASE WHEN h BETWEEN 6 AND 23 THEN 0.35 ELSE 0 END
+              + 0.5*exp(-power(h-8,2)/2) + 0.3*exp(-power(h-13,2)/3) + 0.55*exp(-power(h-18,2)/3))
+           * CASE WHEN jour >= 6 THEN 0.75 ELSE 1 END
+           * (0.9 + 0.2*('x'||substr(e,1,8))::bit(32)::bigint/4294967296.0))::numeric)
+    FROM p
+$$;
+
 INSERT INTO arrondissement VALUES
     ('MED','Sousse Médina'), ('RYD','Sousse Riadh'), ('JWH','Sousse Jawhara'), ('SNO','Sousse Nord');
 INSERT INTO proprietaire VALUES
@@ -78,8 +96,9 @@ WITH heures AS (
 INSERT INTO mesure
 SELECT uuid_capteur, CASE type WHEN 'trafic' THEN 'DEBIT' WHEN 'énergie' THEN 'PUISS'
                             WHEN 'déchets' THEN 'REMPL' ELSE 'ECL' END, t,
-       CASE type WHEN 'trafic' THEN 50+10*extract(hour FROM t)
-                 WHEN 'énergie' THEN 12+(n%7)*0.6 WHEN 'déchets' THEN 25+(167-n)%48
+       CASE type WHEN 'trafic' THEN demo.debit(code_arrondissement, right(uuid_capteur::text,2)::int, t)
+                 WHEN 'énergie' THEN (12+(n%7)*0.6)*CASE code_arrondissement WHEN 'MED' THEN 1.4 WHEN 'JWH' THEN 1.2 ELSE 1 END
+                 WHEN 'déchets' THEN 25+(167-n+9*right(uuid_capteur::text,2)::int)%48
                  ELSE CASE WHEN extract(hour FROM t) BETWEEN 7 AND 17 THEN 2100 ELSE 25 END END
 FROM heures CROSS JOIN capteur
 WHERE type<>'qualité de l’air' AND code_arrondissement<>'SNO'
