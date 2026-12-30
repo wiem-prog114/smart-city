@@ -25,6 +25,7 @@ Réel : le temps (rien n'est accéléré), l'ETL et ses refus, les contraintes e
 | Élément | Comportement |
 |---|---|
 | Capteurs | Un relevé par minute, départs décalés. Le PM2.5 suit le profil de `demo.pm25` (`sql/03_data.sql`), avec inertie et bruit : les courbes prolongent les données de démonstration sans saut. Les capteurs muets de la démo restent muets. |
+| Valeurs du moment | Toutes les 3 s, chaque capteur montre sa valeur du moment, qui frémit autour de son dernier relevé. Elle passe par `NOTIFY` sans être enregistrée : la base garde un relevé par minute, et les moyennes de 24 h ne sont pas déséquilibrées. |
 | Relevés faux | Toutes les 45 à 90 s, une valeur négative ou une grandeur qui ne correspond pas au capteur. L'ETL la refuse et dit pourquoi. |
 | Énergie, déchets, éclairage | La consommation suit l’heure, avec une pointe le soir ; un bac se remplit d’un point par heure puis il est vidé. |
 | Véhicules | Une position toutes les 2 s, sur les vraies rues de Sousse et dans le bon sens. Accélération, virages, feux et arrêts ; 40 km/h au plus pour un véhicule autonome. |

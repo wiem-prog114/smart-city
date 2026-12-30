@@ -15,7 +15,6 @@ import { useVoix } from "./voix";
 
 type Voix = ReturnType<typeof useVoix>;
 type NomIcone = Parameters<typeof Icone>[0]["nom"];
-const DEMO = "Projet d’étudiants : ces chiffres sont des exemples, pas de vraies mesures.";
 const APPELS = [["SAMU", "190"], ["Protection civile", "198"], ["Police", "197"]] as const;
 
 /** Quartier choisi : dans l'adresse pour le partager, dans le téléphone pour la prochaine fois. */
@@ -50,7 +49,6 @@ export function Accueil({ ouvrir }: { ouvrir: (vue: VuePage) => void }) {
   return (
     <div className="accueil">
       <header><strong>Neo-Sousse</strong></header>
-      <aside className="demo" aria-label="À savoir">{DEMO}</aside>
       <main>
         {erreur ? (
           <section className="reponse nx" role="alert">

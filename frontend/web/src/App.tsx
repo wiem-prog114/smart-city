@@ -6,6 +6,7 @@ import { Bloc, Vide } from "./blocs/Bloc";
 import { Muets, Parc } from "./blocs/Capteurs";
 import { Citoyens, Trajets } from "./blocs/Classements";
 import { Indicateurs } from "./blocs/Indicateurs";
+import { Instants } from "./blocs/Instants";
 import { Couts } from "./blocs/Maintenance";
 import { EnDirect } from "./blocs/EnDirect";
 import { Episodes, Visites } from "./blocs/Pilotage";
@@ -244,6 +245,7 @@ function Contenu({ d, choix, choisir, prouver, theme, flux, suspendu, suspendre 
     <>
       <Air d={d} choix={choix} choisir={choisir} prouver={prouver} theme={theme} flux={flux} />
       <Indicateurs d={d} />
+      {flux && <Instants flux={flux} choix={choix} zones={s.dispo.lignes.map((a) => a.arrondissement)} />}
       {flux && <EnDirect {...{ flux, suspendu, suspendre, choix }} fuseau={d.fuseau} />}
 
       <Bloc

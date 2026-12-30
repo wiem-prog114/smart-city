@@ -133,3 +133,25 @@ test("en direct : simulation annoncée, relevé affiché, vues relues, pause et 
   fireEvent.click(screen.getByRole("button", { name: "Reprendre le direct" }));
   expect(FluxFactice.ouverts).toHaveLength(2);
 });
+
+test("toutes les 3 s, chaque valeur du moment change à l'écran sans relire la base", async () => {
+  const lectures = servir({ ...DEMO, direct: { libelle: "Capteurs et véhicules simulés", demarre_le: iso(0) } });
+  render(<App />);
+  await screen.findByRole("heading", { name: "Les capteurs, en ce moment" });
+  const source = FluxFactice.ouverts[0]!;
+  const battre = (a: number, b: number) => source.dire("ecriture", {
+    table: "instantane", operation: "lecture", nombre: 2, lignes: [], zones: { RYD: "Sousse Riadh" }, valeurs: [["0011", "RYD", "PM2.5", a], ["0012", "RYD", "PM2.5", b]],
+  });
+  const ligne = () => net(screen.getByRole("row", { name: /Sousse Riadh/ }));
+  battre(20, 22);
+  expect(ligne()).toBe("Sousse Riadh21,0");
+  const avant = lectures();
+  vi.useFakeTimers();
+  battre(21, 23);
+  expect(ligne()).toBe("Sousse Riadh22,0▲");
+  battre(20, 21);
+  expect(ligne()).toBe("Sousse Riadh20,5▼");
+  expect(document.querySelectorAll(".instants .vif > i")).toHaveLength(1);
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(lectures()).toBe(avant); // rien n'est écrit dans la base : aucune relecture
+});

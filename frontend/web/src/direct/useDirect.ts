@@ -16,7 +16,7 @@ export function useDirect(demarreLe: string | undefined, suspendu: boolean, reli
     if (!flux || suspendu) return;
     let prevue = 0;
     const cesser = flux.observer((e) => {
-      if (e.table === "position" || e.table === "rejet" || prevue) return;
+      if (e.table === "position" || e.table === "instantane" || e.table === "rejet" || prevue) return;
       prevue = window.setTimeout(() => {
         prevue = 0;
         if (!document.hidden) relire();
