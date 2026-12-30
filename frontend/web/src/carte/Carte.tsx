@@ -4,6 +4,7 @@ import type { Flux } from "../direct/flux";
 import { useVersion } from "../direct/useDirect";
 import { mouvementReduit, Nombre } from "../mouvement";
 import type { Estimation, Mesure, Vehicule, Zone } from "../types";
+import { Vivant } from "../direct/Vivant";
 import { dessinerDirect, type Onde, ondes as ondesDe } from "./direct";
 import { cadrer, ECHELLE_CAPTEURS, interpoler, limiter, projeter, type Point, type Vue } from "./projection";
 import { dessinerChaleur, dessinerFond, dessinerGrains, dessinerRues, type Fond, preparer, semer, type Traces } from "./rendu";
@@ -312,6 +313,7 @@ export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, 
         zones.map((z) => {
           const siens = capteurs.filter((c) => c.arrondissement === z.arrondissement);
           if (!siens.length) return null;
+          const instant = flux?.instant(z.arrondissement, "PM2.5");
           const centre = {
             x: siens.reduce((s, c) => s + c.x, 0) / siens.length,
             y: siens.reduce((s, c) => s + c.y, 0) / siens.length,
@@ -324,10 +326,11 @@ export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, 
               onClick={() => choisir(z.arrondissement)}
               onPointerEnter={() => survoler(z.arrondissement)}
               onPointerLeave={() => survoler(null)}
-              aria-label={`${z.arrondissement}, ${pm25(z.pm25_moyen)}. Voir ses capteurs.`}
+              aria-label={`${z.arrondissement}, ${pm25(z.pm25_moyen)} en moyenne sur 24 h. Voir ses capteurs.`}
             >
               <span>
-                <b>{z.arrondissement.replace("Sousse ", "")}</b> <Nombre valeur={z.pm25_moyen} format={decimal} />
+                <b>{z.arrondissement.replace("Sousse ", "")}</b>{" "}
+                {instant && flux ? <Vivant instant={instant} tour={flux.tour} format={decimal} /> : <Nombre valeur={z.pm25_moyen} format={decimal} />}
               </span>
             </button>
           );
@@ -401,6 +404,7 @@ export function Carte({ mesures, zones, choix, choisir, vehicules, estimations, 
         )}
       </div>
       <p className="legende-carte">
+        {flux && flux.tour > 0 && !detail && <strong>Sur la carte, l’air en ce moment, toutes les 3 s (simulé). </strong>}
         {visibles.length > 0 && (
           <span>
             {pluriel(visibles.length, "capteur")} avec mesure récente

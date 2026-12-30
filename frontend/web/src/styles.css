@@ -164,7 +164,7 @@ button.lien:hover { text-decoration-thickness: 3px; }
   border: 0;
   overflow: visible;
 }
-.repere-zone span {
+.repere-zone > span {
   position: absolute;
   right: 34px;
   bottom: 22px;
@@ -175,10 +175,10 @@ button.lien:hover { text-decoration-thickness: 3px; }
   background: var(--bouton);
   border-radius: 6px;
 }
-.repere-zone.a-droite span { right: auto; left: 34px; }
-.repere-zone:hover span { background: var(--choix); color: #0b2a35; }
+.repere-zone.a-droite > span { right: auto; left: 34px; }
+.repere-zone:hover > span { background: var(--choix); color: #0b2a35; }
 .repere-zone:focus-visible { outline: 0; }
-.repere-zone:focus-visible span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.repere-zone:focus-visible > span { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .repere-capteur { position: absolute; pointer-events: none; font-size: 0.8rem; line-height: 1.25; }
 .repere-capteur::before {
@@ -655,8 +655,8 @@ th code { display: block; font-weight: 400; font-size: 0.72rem; color: var(--enc
   .declencheurs, .variantes { grid-template-columns: minmax(0, 1fr); }
   .formes { grid-template-columns: 1fr 1fr; gap: 28px 0; }
   .repere-zone { font-size: 0.82rem; }
-  .repere-zone span, .repere-zone.a-droite span { right: auto; left: 0; bottom: 30px; padding: 3px 8px; transform: translateX(-50%); }
-  .repere-zone.a-droite span { transform: translateX(-18%); }
+  .repere-zone > span, .repere-zone.a-droite > span { right: auto; left: 0; bottom: 30px; padding: 3px 8px; transform: translateX(-50%); }
+  .repere-zone.a-droite > span { transform: translateX(-18%); }
   .repere-estime span { bottom: 48px; }
   .repere-estime small { display: none; }
   .air { grid-template-columns: 1fr; grid-template-rows: max(56svh, 480px) auto; height: auto; }
@@ -719,4 +719,33 @@ th code { display: block; font-weight: 400; font-size: 0.72rem; color: var(--enc
   .entete, .outils-carte, button.lien { display: none; }
   .bloc { break-inside: avoid; padding: 24px 0; }
   * { print-color-adjust: exact; }
+}
+
+/* Valeurs du moment : un éclat jaune à chaque changement, une flèche pour le sens. */
+.vif { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 1px 5px; border-radius: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vif > i { position: absolute; inset: 0; border-radius: inherit; background: var(--choix); opacity: 0; animation: eclat 1.5s ease-out; }
+.vif > .nombre, .vif > .fleche { position: relative; }
+.vif > .fleche { width: 0.8em; font-size: 0.7em; }
+@keyframes eclat { from { opacity: 0.75; } to { opacity: 0; } }
+.repere-zone .vif > i { opacity: 0; animation-name: eclat-carte; }
+@keyframes eclat-carte { from { opacity: 0.45; } to { opacity: 0; } }
+.large .moment { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 10px; font-size: 1.05rem; }
+.large .moment .vif { font-size: 1.55rem; font-weight: 660; }
+.instants { padding: 44px var(--marge) 8px; }
+.instants header { display: grid; gap: 8px; margin-bottom: 16px; }
+.instants .defile { overflow-x: auto; }
+.instants table { width: 100%; border-collapse: collapse; }
+.instants th, .instants td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--trait); white-space: nowrap; }
+.instants th:first-child { position: sticky; left: 0; z-index: 1; padding-left: 0; text-align: left; font-weight: 620; background: var(--page); }
+.instants thead th { font-size: 0.92rem; font-weight: 620; vertical-align: bottom; }
+.instants small { display: block; font-weight: 400; color: var(--encre-2); }
+.instants td { font-size: 1.25rem; font-weight: 600; }
+.instants .absent { color: var(--encre-2); font-weight: 400; }
+.repere-zone .vif { padding: 0 3px; }
+.repere-zone > span:has(.vif) { padding: 5px 7px; }
+.repere-zone:not(.a-droite) > span:has(.vif) { right: 12px; }
+@media (max-width: 960px) {
+  .repere-zone > span:has(.vif), .repere-zone:not(.a-droite) > span:has(.vif) { right: auto; padding: 3px 5px; }
+  .repere-zone .vif { padding: 0 1px; }
+  .repere-zone .vif > .fleche { display: none; }
 }

@@ -105,6 +105,11 @@ def test_du_capteur_a_la_page(base, tmp_path):
                  ("mesure", "position", "rejet", "capteur", "intervention")}
     assert all(par_table.values()), {t: len(e) for t, e in par_table.items()}
     assert len(par_table["position"]) == 52 and all(e["nombre"] == 4 for e in par_table["position"])
+    instants = [e for e in recus if e["table"] == "instantane"]
+    assert len(instants) == 52 and all(len(json.dumps(e, ensure_ascii=False, separators=(",", ":")).encode()) < 7500 for e in instants)
+    suites = [{(c, g): v for c, _, g, v in e["valeurs"]} for e in instants]
+    for a, b in zip(suites, suites[1:]):  # d'un message à l'autre, presque tout a changé
+        assert sum(a[k] != b[k] for k in a.keys() & b.keys()) > 0.95 * len(a.keys() & b.keys())
     assert ecritures, "le cache du tableau de bord doit être prévenu"
 
     with conn, conn.cursor() as cur:

@@ -124,7 +124,8 @@ test("choisir son quartier, puis pour qui, puis toucher la carte", async () => {
   fireEvent.change(screen.getByLabelText("Votre question"), { target: { value: "ou est le bus" } });
   fireEvent.submit(screen.getByRole("search"));
   screen.getByText("« ou est le bus »");
-  screen.getByText(/pas de vraies mesures/);
+  // La page ne l'annonce plus en tête : la réponse à « Comment le savez-vous ? » le dit toujours.
+  expect(dire("comment le savez-vous")).toContain("pas de vraies mesures");
 });
 
 test("une panne se dit simplement", async () => {

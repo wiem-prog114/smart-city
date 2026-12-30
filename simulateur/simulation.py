@@ -1,6 +1,7 @@
 """Le monde simulé : capteurs, véhicules, pannes et réparations, en temps réel.
 
-Rien n'est accéléré. Un capteur émet une fois par minute, un véhicule donne sa
+Rien n'est accéléré. Un capteur est enregistré une fois par minute et montre sa
+valeur du moment toutes les trois secondes, un véhicule donne sa
 position toutes les deux secondes en suivant les vraies rues de Sousse, une
 réparation de cinq minutes dure cinq minutes.
 
@@ -26,6 +27,10 @@ from smartcity_etl.chargement import charger_fichier  # noqa: E402
 
 PERIODE_CAPTEUR = 60  # s entre deux relevés d'un même capteur
 PERIODE_POSITION = 2
+PERIODE_INSTANT = 3  # s entre deux valeurs du moment, montrées mais pas enregistrées
+# Frémissement d'une valeur du moment autour du dernier relevé : (écart-type, décimales).
+FREMISSEMENT = {"PM2.5": (0.6, 1), "TEMP": (0.12, 1), "DEBIT": (6, 0), "PIETONS": (6, 0),
+                "PUISS": (0.15, 1), "ECL": (12, 0), "REMPL": (0.1, 1)}
 ACCELERATION = 1.0  # m/s², confortable pour des passagers
 FREINAGE = 1.3
 GAIN_CO2 = {"Navette autonome": 0.17, "Utilitaire autonome": 0.09, "Bus municipal": 0.32}  # kg/km, docs/hypotheses.md
@@ -127,6 +132,10 @@ class Simulation:
         self.niveaux: dict[str, float] = {}
         self.prochains: dict[str, float] = {}
         self.capteurs: dict[str, dict] = {}
+        self.reperes: dict[tuple[str, str], float] = {}  # dernier relevé de chaque grandeur
+        self.instants: dict[tuple[str, str], float] = {}
+        self.prochain_instant = 0.0
+        self.fremir = random.Random(graine)
         self.lire_capteurs(0.0)
         self.t = 0.0
         # Agenda : (échéance en secondes, action). Une action peut en planifier d'autres.
@@ -178,18 +187,54 @@ class Simulation:
         self.niveaux[uuid] = max(0.0, avant + (cible - avant) * inertie + self.hasard.gauss(0, bruit))
         return round(self.niveaux[uuid], 1)
 
+    def mesurer(self, cur, u: str) -> list[tuple[str, str, float]]:
+        """Ce qu'un capteur relève maintenant : une ou deux grandeurs."""
+        c = self.capteurs[u]
+        lignes = [(u, GRANDEUR[c["type"]], self.valeur(cur, u))]
+        fonction, grandeur = {"qualité de l’air": ("temperature", "TEMP"), "trafic": ("pietons", "PIETONS")}.get(
+            c["type"], (None, None))
+        if self.vie and fonction:
+            cur.execute(f"SELECT demo.{fonction}(%s, %s, now())", (c["code"], int(u[-2:])))
+            lignes.append((u, grandeur, float(cur.fetchone()[0])))
+        for _, g, v in lignes:
+            self.reperes[u, g] = self.instants[u, g] = v
+        return lignes
+
+    def montrer(self, t: float) -> None:
+        """La valeur du moment de chaque capteur. Rien n'est écrit : la base garde un relevé par minute."""
+        if t < self.prochain_instant:
+            return
+        self.prochain_instant = max(self.prochain_instant + PERIODE_INSTANT, t + PERIODE_INSTANT / 2)
+        with self.conn, self.conn.cursor() as cur:
+            for u, c in self.capteurs.items():
+                if (u, GRANDEUR[c["type"]]) not in self.reperes:
+                    self.mesurer(cur, u)
+            valeurs, communs = [], {}  # un même mouvement par zone : l'air ou le trafic bougent ensemble
+            for (u, g), repere in self.reperes.items():
+                if u not in self.capteurs:
+                    continue  # en panne : il n'envoie plus rien
+                ecart, decimales = FREMISSEMENT[g]
+                avant = self.instants[u, g]
+                cle = self.capteurs[u]["code"], g
+                if cle not in communs:
+                    communs[cle] = self.fremir.gauss(0, ecart)
+                commun = communs[cle]
+                v = round(max(0.0, avant + 0.3 * (repere - avant) + commun + self.fremir.gauss(0, ecart)), decimales)
+                if v == round(avant, decimales):  # un appareil réel ne donne presque jamais deux fois le même chiffre
+                    v = round(v + (1 if v < repere or v == 0 else -1) * 10 ** -decimales, decimales)
+                self.instants[u, g] = v
+                valeurs.append((u[-4:], self.capteurs[u]["code"], g, v))
+            cur.execute("SELECT pg_notify('direct', %s)", (json.dumps(
+                {"table": "instantane", "operation": "lecture", "nombre": len(valeurs), "lignes": [],
+                 "zones": {c["code"]: c["zone"] for c in self.capteurs.values()}, "valeurs": valeurs},
+                ensure_ascii=False, separators=(",", ":")),))
+
     def relever(self, t: float) -> None:
         dus = [u for u, quand in self.prochains.items() if quand <= t and u in self.capteurs]
         if not dus:
             return
         with self.conn, self.conn.cursor() as cur:
-            lignes = [(u, GRANDEUR[self.capteurs[u]["type"]], self.valeur(cur, u)) for u in dus]
-            for u in dus if self.vie else ():
-                fonction, grandeur = {"qualité de l’air": ("temperature", "TEMP"), "trafic": ("pietons", "PIETONS")}.get(
-                    self.capteurs[u]["type"], (None, None))
-                if fonction:
-                    cur.execute(f"SELECT demo.{fonction}(%s, %s, now())", (self.capteurs[u]["code"], int(u[-2:])))
-                    lignes.append((u, grandeur, float(cur.fetchone()[0])))
+            lignes = [x for u in dus for x in self.mesurer(cur, u)]
         for u in dus:
             self.prochains[u] = t + PERIODE_CAPTEUR + self.hasard.uniform(-3, 3)
         self.charger(lignes)
@@ -363,6 +408,7 @@ class Simulation:
         for _, action in dus:
             action()
         self.relever(t)
+        self.montrer(t)
 
     def tourner(self, arret) -> None:
         debut = time.monotonic()

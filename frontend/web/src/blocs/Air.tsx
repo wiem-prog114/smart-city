@@ -3,6 +3,8 @@ import { Carte } from "../carte/Carte";
 import { niveauPm } from "../carte/rendu";
 import { decimal, pm25, REPERE_OMS, typographier } from "../format";
 import type { Flux } from "../direct/flux";
+import { useVersion } from "../direct/useDirect";
+import { Vivant } from "../direct/Vivant";
 import { Nombre, useGlissement } from "../mouvement";
 import type { Tableau } from "../types";
 import { BoutonPreuves, type Prouver, Vide } from "./Bloc";
@@ -25,6 +27,7 @@ function face(valeur: number) {
 }
 
 export function Air({ d, choix, choisir, prouver, theme, flux = null }: Props) {
+  useVersion(flux);
   const [survol, survoler] = useState<string | null>(null);
   const liste = useGlissement<HTMLOListElement>();
   const zones = d.sources.zones.lignes;
@@ -38,6 +41,8 @@ export function Air({ d, choix, choisir, prouver, theme, flux = null }: Props) {
   const erreurs = (d.pilotage?.validation.lignes ?? []).flatMap((v) => v.erreur ?? []);
   const estimees = estimations.filter((e) => e.pm25_estime != null && (!choix || choix === e.arrondissement));
   const echelle = Math.max(REPERE_OMS * 1.3, pire?.pm25_moyen ?? 0);
+
+  const moment = zone && flux?.instant(zone.arrondissement, "PM2.5");
 
   let titre: string;
   if (!pire) titre = "L’air de Sousse n’a pas été mesuré depuis 24 h";
@@ -59,6 +64,9 @@ export function Air({ d, choix, choisir, prouver, theme, flux = null }: Props) {
             {choix ? "C’est sa moyenne de PM2.5 sur 24 h" : `${pm25(zone.pm25_moyen)} de PM2.5 en moyenne sur 24 h`},{" "}
             {face(zone.pm25_moyen)}.
           </p>
+        )}
+        {moment && flux && (
+          <p className="moment">En ce moment <Vivant instant={moment} tour={flux.tour} format={pm25} /></p>
         )}
         {pire && !zone && (
           <p className="constat">Aucun relevé de PM2.5 dans les dernières 24 h : il n’apparaît donc pas sur la carte.</p>

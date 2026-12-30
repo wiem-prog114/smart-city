@@ -3,10 +3,23 @@ import { decimal, kgCo2, numeroCapteur, pm25, tnd, typographier } from "../forma
 
 /** Une écriture validée par PostgreSQL, telle que l'envoie direct.signaler() (simulateur/direct.sql). */
 export interface Ecriture {
-  table: "mesure" | "position" | "trajet" | "capteur" | "intervention" | "rejet";
+  table: "mesure" | "position" | "trajet" | "capteur" | "intervention" | "rejet" | "instantane";
   operation: string;
   nombre: number;
   lignes: Record<string, any>[];
+  /** « instantane » seulement : zones par code, puis [capteur, code de zone, grandeur, valeur]. */
+  zones?: Record<string, string>;
+  valeurs?: [string, string, string, number][];
+}
+/** Valeur du moment d'un capteur ou d'une zone, et la précédente. Montrée toutes les 3 s, jamais enregistrée. */
+export interface Instant {
+  valeur: number;
+  avant: number;
+}
+export interface InstantCapteur extends Instant {
+  capteur: string;
+  zone: string;
+  grandeur: string;
 }
 export interface Releve {
   capteur: string;
@@ -71,6 +84,9 @@ export class Flux {
   releves: Releve[] = [];
   nouvelles: Nouvelle[] = [];
   compte = { releves: 0, refusEtl: 0, refusBase: 0, ecritures: 0, deplacements: 0 };
+  instants: InstantCapteur[] = [];
+  /** Nombre de valeurs du moment reçues : relance l'éclat à chaque arrivée. */
+  tour = 0;
   dernier: (Releve & { affichage: string }) | null = null;
   /** Du capteur à la page, en ms, mesuré sur la dernière écriture. */
   delai: number | null = null;
@@ -129,6 +145,7 @@ export class Flux {
 
   recevoir(e: Ecriture, maintenant = Date.now()) {
     this.liaison = "ouverte";
+    if (e.table === "instantane") return this.battre(e);
     const instant = e.lignes.at(-1)?.instant;
     const ecart = instant ? maintenant - Date.parse(instant) : null;
     if (ecart != null) this.decalage = Math.min(this.decalage, ecart);
@@ -156,6 +173,23 @@ export class Flux {
     }
     this.temoins.forEach((f) => f(e));
     this.publier();
+  }
+
+  private battre(e: Ecriture) {
+    const cle = (capteur: string, grandeur: string) => `${capteur} ${grandeur}`;
+    const avant = new Map(this.instants.map((i) => [cle(i.capteur, i.grandeur), i.valeur]));
+    this.instants = (e.valeurs ?? []).map(([capteur, zone, grandeur, valeur]) => ({
+      capteur, zone: e.zones?.[zone] ?? zone, grandeur, valeur, avant: avant.get(cle(capteur, grandeur)) ?? valeur,
+    }));
+    this.tour++;
+    this.publier();
+  }
+
+  /** Moyenne du moment d'une zone, sur les mêmes capteurs avant et après. */
+  instant(zone: string, grandeur: string): Instant | null {
+    const l = this.instants.filter((i) => i.zone === zone && i.grandeur === grandeur);
+    const moy = (lire: (i: Instant) => number) => l.reduce((s, i) => s + lire(i), 0) / l.length;
+    return l.length ? { valeur: moy((i) => i.valeur), avant: moy((i) => i.avant) } : null;
   }
 
   private situer(p: Record<string, any>) {

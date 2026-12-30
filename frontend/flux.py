@@ -61,7 +61,7 @@ class Diffuseur:
                 conn.poll()
                 while conn.notifies:
                     texte = conn.notifies.pop(0).payload
-                    if json.loads(texte)["table"] != "position":  # les positions arrivent par le flux
+                    if json.loads(texte)["table"] not in ("position", "instantane"):  # ils arrivent par le flux
                         self._a_chaque_ecriture()
                     self._envoyer(f"event: ecriture\ndata: {texte}\n\n")
             except (psycopg2.Error, db.BaseInjoignable, OSError):

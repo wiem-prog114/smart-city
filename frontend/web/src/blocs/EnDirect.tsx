@@ -88,7 +88,7 @@ function Chemin({ flux }: { flux: Flux }) {
     const entree = (col: number): number => x(col) - 1;
     const sortie = (col: number): number => x(col) + boite;
     return flux.observer((e: Ecriture) => {
-      if (document.hidden) return;
+      if (document.hidden || e.table === "instantane") return;
       const vers = (y: number): [number, number][] => [[sortie(0), y], [entree(2), y], [entree(2) + boite / 2, milieu], [sortie(2), milieu], [entree(3), milieu]];
       if (e.table === "mesure") e.lignes.forEach((_, i) => partir(vers(y1), "releve", 1900, i * 130));
       else if (e.table === "rejet" && e.lignes[0]?.par === "ETL")
